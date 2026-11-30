@@ -50,7 +50,7 @@ input,select{border:2px solid #000;border-radius:12px}.verdict{border-radius:14p
 .logo{width:42px;height:42px;border-radius:50%;flex:none;transition:width .2s,height .2s}.logo.big{width:96px;height:96px}
 .top.is-home{justify-content:center}
 .top.is-home h1{order:-2;flex-basis:100%;text-align:center;font-size:clamp(16px,4.2vw,22px);margin:4px 0 0}
-.top.is-home #hLogo{order:-1;flex:0 0 min(62vw,230px);width:min(62vw,230px);height:min(62vw,230px);max-width:none;object-fit:contain;margin:0 auto 6px}
+.top.is-home #hLogo{order:-1;flex:0 0 min(42vw,160px);width:min(42vw,160px);height:min(42vw,160px);max-width:none;object-fit:contain;margin:0 auto 4px}
 .brk{display:none}.top.is-home .brk{display:block;order:0;flex-basis:100%;height:0}
 .top.is-home .time,.top.is-home #councilBtn,.top.is-home #dBadge{order:3}
 
@@ -104,6 +104,11 @@ html,body{max-width:100%}html.nojs section[hidden]{display:block!important}
 .card,.card.blue,.card.gold,.verdict,.ag{border:2px solid #000!important;box-shadow:0 0 0 3px #DEB95F,0 4px 10px rgba(0,0,0,.18)!important}
 .top{border-bottom:3px solid #000!important;box-shadow:0 3px 0 #DEB95F,0 2px 14px rgba(0,0,0,.12)!important}
 .nav button{border:2px solid #000!important;box-shadow:0 0 0 2px #DEB95F}
+
+/* compact menu */
+.nav{gap:4px;padding:6px 8px}
+.nav button{padding:5px 10px!important;font-size:12px!important;min-height:0!important;line-height:1.2}
+@media(max-width:760px){.nav button{padding:5px 9px!important;font-size:11px!important}#menuBtn{padding:6px 10px;min-height:34px}}
 </style></head><body>
 <script>document.documentElement.className='js'</script>
 <div id="boot" style="background:#fff;color:#000;border:3px solid #000;padding:10px;font:14px system-ui;margin:6px">This page has not finished loading. If you opened it inside WhatsApp, Drive, the Claude app or a file previewer, open index.html in Chrome or Safari instead. If this message stays, your browser may be too old: update Chrome or Safari.</div>
@@ -187,6 +192,7 @@ html,body{max-width:100%}html.nojs section[hidden]{display:block!important}
 <label for="ddPct">Kill switch: stop if balance falls by % </label><input id="ddPct" value="10" inputmode="numeric">
 <label class="chk"><input type="checkbox" id="autoIn"> Auto-score inputs from price every 60 seconds (uses the asset on Home and the timeframe in Auto-score)</label>
 <label class="chk"><input type="checkbox" id="catGate" checked> Catalyst gate: place orders only in tradeable phases (B2 and C)</label>
+<label class="chk"><input type="checkbox" id="snGate"> Sniper confluence: trade only when the sniper sweep or trigger agrees (1-minute)</label>
 <label class="chk"><input type="checkbox" id="confirmMode" checked> Confirm before trade: show each order and wait for my approval</label>
 <label class="chk"><input type="checkbox" id="alertOn" checked> Alerts: sound, vibration and spoken message on orders, stops and errors</label>
 <label class="chk"><input type="checkbox" id="mtfGate" checked> Only trade when M15 and H1 trends both agree with the M5 direction</label>
@@ -232,7 +238,7 @@ html,body{max-width:100%}html.nojs section[hidden]{display:block!important}
 <div class="row3"><div><label for="prTf">Timeframe</label><select id="prTf"><option value="300" selected>M5</option><option value="900">M15</option><option value="3600">H1</option></select></div>
 <div><label for="prK">Look-ahead candles</label><select id="prK"><option value="6">6</option><option value="12" selected>12</option><option value="24">24</option></select></div>
 <div><label for="prMinV">Min visits</label><select id="prMinV"><option value="3" selected>3</option><option value="5">5</option><option value="8">8</option></select></div></div>
-<button class="btn" id="prBtn">Analyse levels</button><p class="small" id="prProg"></p>
+<label class="chk"><input type="checkbox" id="prSnip"> Show sniper confluence for this asset</label><button class="btn" id="prBtn">Analyse levels</button><p class="small" id="prProg"></p>
 <canvas id="prCv" width="720" height="340" style="width:100%;height:auto;border:2px solid #000;border-radius:12px;background:#fff;display:none" role="img" aria-label="Probability chart"></canvas>
 <div id="prOut" aria-live="polite"></div></div>
 
@@ -255,7 +261,13 @@ html,body{max-width:100%}html.nojs section[hidden]{display:block!important}
 <section id="page-dash" hidden><div class="card gold"><h2>Dashboard</h2><p class="small" id="dsMeta">Live view of every agent on the asset from the checker. Desktop layout. Open the Agents page once per asset to load its data.</p>
 <div class="row" style="grid-template-columns:repeat(4,1fr)"><div class="verdict" id="dsVerdict"></div><div class="verdict" id="dsFish"></div><div class="verdict" id="dsPhase"></div><div class="verdict" id="dsFeed"></div></div>
 <div class="row"><button class="btn" id="dsRefresh">Refresh</button></div></div>
-<div class="dgrid" id="dsGrid"></div></section>
+<div class="dgrid" id="dsGrid"></div><div class="card gold"><h2>News for this asset</h2><p class="small">Real headlines from RSS feeds you choose. Each item shows its source, time and link. Browsers often block feeds, so the page uses a free converter (rss2json) by default. Paste your own RSS link if you prefer. If nothing loads, the message says why.</p>
+<label for="nFeed">RSS feed link(s), one per line</label><textarea id="nFeed" rows="3" style="width:100%;padding:10px;border:2px solid #000;border-radius:12px;font:inherit" placeholder="https://example.com/rss.xml"></textarea>
+<label for="nKey">Only show headlines containing (optional)</label><input id="nKey" placeholder="e.g. gold, euro, bitcoin" autocomplete="off">
+<div class="row"><button class="btn" id="nGo">Load news</button><button class="btn blue" id="nSave">Save feed links</button></div><p class="small" id="nStat"></p><div id="nOut" aria-live="polite"></div></div>
+<div class="card gold"><h2>Council dialogue</h2><p class="small">The council talks through the current asset using the real scores: agents, levels, MicroFish odds, probability setups and the news count. Every line comes from the data on screen. It is rule-based, not an AI opinion.</p>
+<button class="btn" id="dlgGo">Start council dialogue</button><p class="small" id="dlgStat"></p><div class="log" id="dlgOut" style="max-height:50vh" aria-live="polite"></div></div>
+</section>
 
 <section id="page-donate" hidden><div class="card gold"><h2>Support Brazen</h2>
 <p>Brazen is free to use. If it helps you study the market, you can support its running costs with a donation.</p>
@@ -279,6 +291,18 @@ html,body{max-width:100%}html.nojs section[hidden]{display:block!important}
 <button class="btn" id="dmFish">Run MicroFish</button><div id="dmFishOut" aria-live="polite"></div><canvas id="dmPaths" width="720" height="300" style="width:100%;height:auto;border:2px solid #000;border-radius:12px;background:#fff;display:none;margin-top:8px" role="img" aria-label="MicroFish sample paths"></canvas></div>
 <div class="card"><h2>Divergence scan</h2><div id="dmScanOut" aria-live="polite"></div></div></section>
 
+<section id="page-sniper" hidden>
+<div class="card gold"><h2>Sniper entry finder (1-minute)</h2><p class="small">Logic: at the window start, the first green candle opens the range (A = its open). The first red candle after it closes at B. Price should sweep above the green run's high, then a red close back below B is the SELL entry. Stop = the sweep high, target = A. Immediate = one green then red. Delayed = two or more greens first. Each entry is tagged with the 5-minute and 15-minute colour at that moment. Results are measured on the candles loaded, not guaranteed.</p>
+<label for="snAsset">Asset</label><select id="snAsset"></select>
+<div class="row"><div><label for="snMode">Window</label><select id="snMode"><option value="noon" selected>12:00 cycle only</option><option value="all">Every 45-minute cycle</option></select></div><div><label for="snK">Look-ahead (1-minute candles)</label><select id="snK"><option>30</option><option selected>60</option><option>90</option></select></div></div>
+<div class="row"><button class="btn" id="snLive">Live status</button><button class="btn blue" id="snScan">Scan history (1000 candles)</button></div><div class="row"><button class="btn" id="snCmp" type="button">Compare with Sharp (same asset)</button></div><p class="small" id="snStat"></p><div id="snCmpOut" aria-live="polite"></div></div>
+<div class="card"><h2>Live status</h2><div id="snLiveOut" aria-live="polite"></div></div>
+<div class="card gold"><h2>Study results</h2><div id="snStats" aria-live="polite"></div></div>
+<div class="card gold"><h2>Chart setup and look-ahead</h2><p class="small">Draws the current sniper levels on the 1-minute chart (A target, B, run-high stop). When no range is set yet, it uses the checker direction with a 1 ATR stop and 2 ATR target. It then simulates 400 random paths forward from the current price and shows how often the target is reached before the stop. It is a what-if on random movement, not a forecast.</p>
+<div class="row"><button class="btn" id="snSimGo" type="button">Simulate look-ahead on the chart</button></div><p class="small" id="snSimStat"></p>
+<canvas id="snSimCv" width="720" height="300" style="width:100%;height:auto;border:2px solid #000;border-radius:12px;background:#fff;display:none" role="img" aria-label="Look-ahead simulation"></canvas><div id="snSimOut" aria-live="polite"></div></div>
+<div class="card"><h2>1-minute chart with entries</h2><canvas id="snCv" width="720" height="300" style="width:100%;height:auto;border:2px solid #000;border-radius:12px;background:#fff;display:none" role="img" aria-label="Sniper chart"></canvas><div id="snEv" aria-live="polite"></div></div></section>
+
 <section id="page-signals" hidden><div class="card gold"><h2>Signals</h2><p class="small">Every setup the site finds is logged here automatically: checker results, Sharp scalp finder, full scan, Catalyst scan, Agent desk, MicroFish and the bot. Duplicates from the same source within 15 minutes are merged.</p>
 <label for="sigSearch">Search by asset</label><input id="sigSearch" placeholder="e.g. EURUSD" autocomplete="off">
 <div class="row"><div><label for="sigSrc">Source</label><select id="sigSrc"><option value="">All sources</option><option>Checker</option><option>Scalp finder</option><option>Full scan</option><option>Catalyst</option><option>Agents</option><option>MicroFish</option><option>Bot</option><option>Probability</option><option>Patterns</option><option>Scaling</option></select></div><div><label for="sigSt">Status</label><select id="sigSt"><option value="">All</option><option value="ok">Aligned / trade</option><option value="no">Rejected</option></select></div></div>
@@ -287,14 +311,6 @@ html,body{max-width:100%}html.nojs section[hidden]{display:block!important}
 <p class="small" id="sigCount"></p><div class="log" id="sigHist" style="max-height:60vh"></div>
 <div class="row"><button class="btn blue" id="clearSig">Clear signal log</button><button class="btn" id="sigGo">Open Sharp scan</button></div></div></section>
 
-<section id="page-shingoli" hidden><div class="card gold"><h2>News for this asset</h2><p class="small">Real headlines from RSS feeds you choose. Each item shows its source, time and link. Browsers often block feeds, so the page uses a free converter (rss2json) by default. Paste your own RSS link if you prefer. If nothing loads, the message says why.</p>
-<label for="nFeed">RSS feed link(s), one per line</label><textarea id="nFeed" rows="3" style="width:100%;padding:10px;border:2px solid #000;border-radius:12px;font:inherit" placeholder="https://example.com/rss.xml"></textarea>
-<label for="nKey">Only show headlines containing (optional)</label><input id="nKey" placeholder="e.g. gold, euro, bitcoin" autocomplete="off">
-<div class="row"><button class="btn" id="nGo">Load news</button><button class="btn blue" id="nSave">Save feed links</button></div><p class="small" id="nStat"></p><div id="nOut" aria-live="polite"></div></div>
-<div class="card gold"><h2>Council dialogue</h2><p class="small">The council talks through the current asset using the real scores: agents, levels, MicroFish odds, probability setups and the news count. Every line comes from the data on screen. It is rule-based, not an AI opinion.</p>
-<button class="btn" id="dlgGo">Start council dialogue</button><p class="small" id="dlgStat"></p><div class="log" id="dlgOut" style="max-height:50vh" aria-live="polite"></div></div>
-<div class="card"><h2>Assets and trading modes</h2><p class="small">Pick a trading mode, then an asset to load it into the signal checker. Covers 18 Deriv instruments.</p><div class="chips" id="modeRow"></div><div id="assetList"></div></div></section>
-
 <section id="page-catalyst" hidden>
 <div class="card gold"><h2>Catalyst time phases</h2><div id="livePhase" aria-live="polite"></div>
 <p class="small">Time HHhMM, Catalyst = device +2h. Next phase in <b id="countdown">--:--:--</b></p>
@@ -302,9 +318,10 @@ html,body{max-width:100%}html.nojs section[hidden]{display:block!important}
 <div id="phaseList"></div>
 <div class="card gold"><h2>Markets scan for this phase</h2><p class="small" id="csPhase"></p><p class="small">Lists the instruments whose home session matches the current Catalyst phase and whose price action fits what the phase looks for. Takes up to a minute or two.</p><button class="btn" id="csBtn">Scan markets for this phase</button><p class="small" id="csProg"></p><div id="csOut" aria-live="polite"></div></div>
 <div class="card blue"><h2>Catalyst clock</h2><p class="small">Set the clock to the time you see on your chart. Leave blank to follow UK time (Windhoek minus 2 hours).</p><div class="row"><div><label for="clkSet">Catalyst time (HH:MM)</label><input id="clkSet" placeholder="09:36" inputmode="numeric"></div><div style="display:flex;align-items:flex-end"><button class="btn" id="clkSave">Set time</button></div></div><button class="btn blue" id="clkReset">Use device time</button><p class="small" id="clkOut"></p></div>
+<div class="card gold"><h2>Live Catalyst cycle</h2><div id="catLive" aria-live="polite"></div></div>
 <div class="card gold"><h2>Catalyst phases (cycle of 45 min)</h2><div id="catPh"></div></div>
-<div class="card gold"><h2>12:00 alignment scan</h2><p class="small">Finds instruments lining up with the 12h00 start (1114). SWEEP DONE = a level was swept between 11:30 and 12:45 UK time. IN PROXIMITY = within 1 ATR of a level, not swept yet. ANTICIPATED = within 3 ATR of a level between 11:00 and 12:00. Sweep is a wick through a level that closes back on the other side.</p>
-<button class="btn" id="alBtn">Scan 12:00 alignment</button><p class="small" id="alProg"></p><div id="alOut" aria-live="polite"></div></div>
+<div class="card gold"><h2>Cycle alignment scan</h2><p class="small">Runs at the start of every 45-minute cycle (00:00, 00:45, 01:30, 02:15 and so on) and again whenever you press the button. SWEEP DONE = a level was swept from 30 minutes before to 45 minutes after the cycle start. IN PROXIMITY = within 1 ATR of a level, not swept yet. ANTICIPATED = within 3 ATR of a level in the first 15 minutes of the cycle. A sweep is a wick through a level that closes back on the other side.</p>
+<button class="btn" id="alBtn">Scan this cycle</button><p class="small" id="alProg"></p><div id="alOut" aria-live="polite"></div></div>
 <div class="card gold"><h2>45-minute cycle (8 steps)</h2><p class="small">Each 45-minute cycle is split into 8 steps of 5.6 minutes, starting at 12h00. Step 6 is the entry window. Counted from your Catalyst time, anchored at 12h00 (the 1114 start). These are my assumptions: tell me if the entry step or the cycle length should differ.</p><div id="cycStrip" aria-live="polite"></div><p class="small" id="cycNow"></p></div>
 <div class="card"><h2>1114 sequence: 12h00 to 12h45</h2><p><b>1114 = 1 + 1 + 1 + 4.</b> Three 1s are three confirmations, the 4 is the entry move. Do not trade the first 1.</p>
 <div class="step" id="s1"><b>12h00, 1: first sweep.</b> Price taps S/R and the first candle forms. Wait, no trade.</div>
@@ -344,7 +361,7 @@ html,body{max-width:100%}html.nojs section[hidden]{display:block!important}
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem('brz_'+k));return v===null||v===undefined?d:v}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem('brz_'+k,JSON.stringify(v))}catch(e){}};
-const pages={home:'HOME',dash:'DASHBOARD',signals:'SIGNALS',shingoli:'ASSETS',metals:'GOLD & BTC',divmf:'DIVERGENCE & MICROFISH',market:'MARKET WATCH',catalyst:'CATALYST',sharp:'SHARP',agents:'AGENTS',pat:'PATTERNS',prob:'PROBABILITY',scale:'SCALING',imag:'IMAGINARY',fish:'MICROFISH',bot:'BOT',results:'RESULTS',donate:'DONATE'};
+const pages={home:'HOME',dash:'DASHBOARD',signals:'SIGNALS',metals:'GOLD & BTC',divmf:'DIVERGENCE & MICROFISH',sniper:'SNIPER',market:'MARKET WATCH',catalyst:'CATALYST',sharp:'SHARP',agents:'AGENTS',pat:'PATTERNS',prob:'PROBABILITY',scale:'SCALING',imag:'IMAGINARY',fish:'MICROFISH',bot:'BOT',results:'RESULTS',donate:'DONATE'};
 const assets=['EURUSD','GBPUSD','USDJPY','XAUUSD','US30','NAS100','BTCUSD','VIX 10','VIX 25','VIX 50','VIX 75','VIX 100','VIX 100 1s','VIX 150','VIX 200','VIX 250','VIX 300','VIX 500 1s','JUMP 75','JUMP 100','BOOM 1000','CRASH 1000','GainX','PainX'];
 const lock={'BOOM 1000':'BUY','CRASH 1000':'SELL','GainX':'SELL','PainX':'BUY'};
 const servers={Deriv:['Deriv-Server','Deriv-Server-02','Deriv-Server-03','Deriv-Real','Deriv-Demo','Deriv-Demo-Server'],'Exness MT5':['Exness-MT5Real27','Exness-MT5Real','Exness-MT5Real2','Exness-MT5Real3','Exness-MT5Real4','Exness-MT5Trial','Exness-MT5Trial2']};
@@ -355,7 +372,7 @@ let clockOffsetMin=load('clockOff',null);const catShift=()=>new Date().getTimezo
 const autoPhase=()=>{const m=mins();return m>=120&&m<480?0:m>=600&&m<720?1:m>=720&&m<900?2:m>=900&&m<1020?3:m>=1020&&m<1200?4:5};
 const phase=()=>override>=0?override:autoPhase();
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2200)}
-function show(p){if(p==='home'&&typeof quickCheck==='function'&&$('qAsset').value!==qkLast)setTimeout(quickCheck,0);if(p==='signals'&&typeof renderHist==='function')setTimeout(renderHist,0);const hl=document.getElementById('hLogo');if(hl)hl.classList.toggle('big',p==='home');const hdr=document.getElementById('hdr');if(hdr)hdr.classList.toggle('is-home',p==='home');if(typeof watchStart==='function'){p==='market'?watchStart():watchStop()}if(p==='agents'&&typeof agentsRender==='function')agentsRender();if(p==='sharp'&&typeof sharpRun==='function')sharpRun();if(p==='scale'&&typeof syncScaleAsset==='function')syncScaleAsset();if(p==='prob'&&typeof syncPrAsset==='function')syncPrAsset();if(p==='dash'&&typeof dashRender==='function')dashRender();if(p==='metals'&&typeof mtRefresh==='function'&&!Object.keys(mtData).length)mtRefresh();if(p==='divmf'&&typeof dmSyncAssets==='function')dmSyncAssets();if(p==='results'&&typeof resRender==='function')resRender();Object.keys(pages).forEach(x=>$('page-'+x).hidden=x!==p);document.querySelectorAll('#nav button').forEach(b=>{if(b.dataset.p===p)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});scrollTo(0,0);location.hash=p;$('nav').classList.remove('open');$('menuBtn').textContent='MENU';$('menuBtn').setAttribute('aria-expanded','false');$('pgName').textContent=pages[p]}
+function show(p){if(p==='home'&&typeof quickCheck==='function'&&$('qAsset').value!==qkLast)setTimeout(quickCheck,0);if(p==='signals'&&typeof renderHist==='function')setTimeout(renderHist,0);const hl=document.getElementById('hLogo');if(hl)hl.classList.toggle('big',p==='home');const hdr=document.getElementById('hdr');if(hdr)hdr.classList.toggle('is-home',p==='home');if(typeof watchStart==='function'){p==='market'?watchStart():watchStop()}if(p==='agents'&&typeof agentsRender==='function')agentsRender();if(p==='sharp'&&typeof sharpRun==='function')sharpRun();if(p==='scale'&&typeof syncScaleAsset==='function')syncScaleAsset();if(p==='prob'&&typeof syncPrAsset==='function')syncPrAsset();if(p==='dash'&&typeof dashRender==='function')dashRender();if(p==='metals'&&typeof mtRefresh==='function'&&!Object.keys(mtData).length)mtRefresh();if(p==='divmf'&&typeof dmSyncAssets==='function')dmSyncAssets();if(p==='sniper'&&typeof snSync==='function')snSync();if(p==='results'&&typeof resRender==='function')resRender();Object.keys(pages).forEach(x=>$('page-'+x).hidden=x!==p);document.querySelectorAll('#nav button').forEach(b=>{if(b.dataset.p===p)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});scrollTo(0,0);location.hash=p;$('nav').classList.remove('open');$('menuBtn').textContent='MENU';$('menuBtn').setAttribute('aria-expanded','false');$('pgName').textContent=pages[p]}
 function buildNav(){[$('nav'),$('iconsGrid')].forEach((c,i)=>Object.keys(pages).forEach(p=>{const b=document.createElement('button');b.textContent=pages[p];b.dataset.p=p;b.className=i?'btn blue':'';b.onclick=()=>show(p);c.appendChild(b)}))}
 function checks(id,items,key,after){const st=load(key,[]),c=$(id);c.innerHTML=items.map((t,i)=>`<label class="chk"><input type="checkbox" data-i="${i}" ${st.includes(i)?'checked':''}> ${esc(t)}</label>`).join('');c.onchange=()=>{const v=[...c.querySelectorAll('input:checked')].map(x=>+x.dataset.i);save(key,v);after&&after(v)}}
 function pad(n){return String(n).padStart(2,'0')}
@@ -379,7 +396,7 @@ function addSig(src,asset,dir,ok,note){if(!asset)return;if(ok&&!catPhase(now()).
 function renderHist(){const q=($('sigSearch').value||'').toLowerCase(),src=$('sigSrc').value,st=$('sigSt').value;const L=feed.filter(f=>(!q||f.asset.toLowerCase().includes(q))&&(!src||f.src===src)&&(!st||(st==='ok'?f.ok:!f.ok)));
 $('sigCount').textContent=L.length+' of '+feed.length+' logged signals. '+(feed.length?'':'Nothing logged yet: press a scan, Check signal, or start the bot.');
 sigShown=L;$('sigHist').innerHTML=L.map((f,idx)=>{const age=ageMin(f.t),late=age>10&&f.ok;return`<div class="ag" style="${late?'border-color:#b00020':''}"><span><b>${esc(f.asset)}</b> <span class="small">created ${hmsOf(f.t)} · ${Math.floor(age)} min ago · ${esc(f.src)}</span>${late?' <b>LATE, do not enter without re-checking</b>':''}<br><span class="small">${esc(f.note)}</span><br><button class="btn blue" data-sigc="${idx}" style="margin-top:6px;min-height:36px;padding:6px 10px">Chart in Patterns</button></span><span class="st ${f.ok?'p':'f'}">${f.dir?esc(f.dir):(f.ok?'OK':'NO')}</span></div>`}).join('')||'<p>No signals match.</p>'}
-function shingoli(){$('modeRow').innerHTML=['HFT','NORMAL','SCALP','SWING','SNIPER'].map(m=>`<button class="btn ${m===mode?'':'blue'}" data-m="${m}">${m}</button>`).join('');$('assetList').innerHTML=assets.map(a=>`<div class="phase"><b>${a}</b>${lock[a]?' <span class="pill">'+lock[a]+' only</span>':''} Mode ${mode} <button class="btn blue" data-a="${a}">Load in checker</button></div>`).join('')}
+function shingoli(){if(!$('modeRow'))return;$('modeRow').innerHTML=['HFT','NORMAL','SCALP','SWING','SNIPER'].map(m=>`<button class="btn ${m===mode?'':'blue'}" data-m="${m}">${m}</button>`).join('');$('assetList').innerHTML=assets.map(a=>`<div class="phase"><b>${a}</b>${lock[a]?' <span class="pill">'+lock[a]+' only</span>':''} Mode ${mode} <button class="btn blue" data-a="${a}">Load in checker</button></div>`).join('')}
 function list(id,arr){$(id).innerHTML=arr.map(esc).map(x=>'<div>'+x+'</div>').join('')}
 function profile(){const p=load('profile',null);if(!p)return;$('broker').value=p.b;fillServers();$('server').value=p.s;$('accType').value=p.t;$('badge').textContent=p.t+' PROFILE';$('profOut').textContent='Saved: '+p.b+', '+p.s+', '+p.t+'. '+(p.t==='REAL'?'Demo / Dry Run only unless Real confirmed.':'Demo / Dry Run.')}
 function fillServers(){$('server').innerHTML=servers[$('broker').value].map(s=>`<option>${s}</option>`).join('')}
@@ -389,8 +406,8 @@ $('manualPhase').innerHTML='<option value="-1">Auto (follow clock)</option>'+PH.
 $('manualPhase').onchange=e=>{override=+e.target.value;save('override',override);renderPhases();toast(override<0?'Phase: auto':'Phase set: '+PH[override][0])};
 $('saveProfile').onclick=()=>{save('profile',{b:$('broker').value,s:$('server').value,t:$('accType').value});profile();toast('Profile saved')};
 $('check').onclick=check;$('sigSearch').oninput=renderHist;$('clearSig').onclick=()=>{if(!confirm('Clear the signal log?'))return;feed=[];save('feed',feed);renderHist()};$('sigSrc').onchange=renderHist;$('sigSt').onchange=renderHist;$('sigGo').onclick=()=>show('sharp');
-$('modeRow').onclick=e=>{const m=e.target.dataset.m;if(m){mode=m;save('mode',m);shingoli();toast('Mode: '+m)}};
-$('assetList').onclick=e=>{const a=e.target.dataset.a;if(a){$('qAsset').value=a;show('home');toast(a+' loaded')}};
+if($('modeRow'))$('modeRow').onclick=e=>{const m=e.target.dataset.m;if(m){mode=m;save('mode',m);shingoli();toast('Mode: '+m)}};
+if($('assetList'))$('assetList').onclick=e=>{const a=e.target.dataset.a;if(a){$('qAsset').value=a;show('home');toast(a+' loaded')}};
 $('markStep').onclick=()=>{const n=[1,2,3,4].find(i=>!done1114.includes(i));if(!n)return toast('All steps done');done1114.push(n);save('s1114',done1114);render1114();toast('Step '+n+' marked')};
 $('reset1114').onclick=()=>{done1114=[];save('s1114',[]);render1114();toast('1114 reset')};
 
@@ -533,6 +550,7 @@ if(dDemo&&bS.start!==null&&dBal!==null&&dBal<bS.start*(1-(+$('ddPct').value||10)
 if(!s.go){if(!bS.armed)tlog('Signal cleared. Bot is armed again.');bS.armed=true;say(tag+' '+s.asset+': NO TRADE. '+s.why[0]);return}
 if(!bS.armed){say(tag+' Signal still on. Already traded it, waiting for it to clear.');return}
 if(Date.now()-bS.last<300000){say(tag+' Cooldown, 5 minutes between signals.');return}
+if($('snGate').checked){const sx=await new Promise(res=>snConfluenceFor(s.asset,res));if(sx.dir!==s.dir||!(sx.stage==='sweep'||sx.stage==='trigger')){say('[SNIPER] '+sx.msg+'. Holding off (sniper confluence needed for '+s.dir+').');return}tlog('[SNIPER] '+sx.msg+' agrees with '+s.dir+'.')}
 if($('catGate').checked&&!catPhase(now()).tradeable){say('[CATALYST] Phase '+catPhase(now()).code+' ('+catPhase(now()).name+') is not tradeable. Waiting for B2 or C.');return}
 if($('mtfGate').checked){await new Promise(r=>mtfRefresh(r));const dd=s.dir==='BUY'?1:-1,mm=mtfCache&&mtfCache.a===$('qAsset').value?mtfCache.m:null;if(!mtfOk(dd,mm)){say('[MTF] M15 '+arrow(mm&&mm.m15)+', H1 '+arrow(mm&&mm.h1)+': not both with the '+s.dir+'. Holding off.');return}}
 if($('agGate').checked){await new Promise(r=>agRefresh(r));const g=agLive&&agLive.res;if(!g||g.verdict!=='ALIGNED'){say('[AGENTS] '+(g?g.verdict+' ('+g.pass+'/12 pass, '+g.fail+' fail)':'no data')+'. Holding off.');return}}
@@ -697,7 +715,7 @@ getCandles(sym,300,c=>{const S=btStats(backtest(c,24,0.001));mtfFor([{code:sym,n
 function agentsRender(){const a=$('qAsset').value,L=$('liveAgents'),M=$('agLiveMeta');if(!SYM[a]){M.textContent=a+' has no Deriv price feed here.';L.innerHTML='';return}
 if(!agLive||agLive.a!==a||Date.now()-agLive.t>60000){if(!agLive||agLive.a!==a){M.textContent='Loading '+a+'...';L.innerHTML=''}agRefresh();if(!agLive||agLive.a!==a)return}
 if(agLive.err){M.textContent='Could not load prices: '+agLive.err;return}const r=agLive.res,d=now();M.textContent=a+' updated '+pad(d.getHours())+'h'+pad(d.getMinutes())+'. Change the asset on Home to look at another one.';
-L.innerHTML=agLines(r)+`<div class="verdict ${r.verdict==='ALIGNED'?'go':''}"><b>${r.verdict}${r.dir?', lean '+r.dir:''}</b>: ${r.pass} of 12 agents pass, ${r.fail} fail. ${r.verdict==='ALIGNED'?'Demo / Dry Run unless Real is confirmed.':''}</div>`}
+L.innerHTML=agLines(r)+`<div class="verdict ${r.verdict==='ALIGNED'?'go':''}"><b>${r.verdict}${r.dir?', lean '+r.dir:''}</b>: ${r.pass} of 12 agents pass, ${r.fail} fail. ${r.verdict==='ALIGNED'?'Demo / Dry Run unless Real is confirmed.':''}</div><div class="verdict" id="agSnip">Sniper confluence: checking...</div>`;agSniperLine(a)}
 setInterval(()=>{if(!$('page-agents').hidden)agentsRender()},15000);
 const agSort=(x,y)=>y.r.pass-x.r.pass||x.r.fail-y.r.fail;
 function agDraw(){const R=agRows.slice().sort(agSort),al=R.filter(x=>x.r.verdict==='ALIGNED').length,ne=R.filter(x=>x.r.verdict==='NEAR').length;R.filter(x=>x.r.verdict==='ALIGNED').forEach(x=>addSig('Agents',x.it.name,x.r.dir,true,x.r.pass+'/12 agents pass'));
@@ -856,12 +874,20 @@ g.strokeStyle='#000';g.lineWidth=2;g.setLineDash([]);g.beginPath();g.moveTo(pd,y
 if(w80){g.fillStyle='rgba(46,110,148,0.08)';g.fillRect(pd,y(w80.hi),W-2*pd,y(w80.lo)-y(w80.hi));g.strokeStyle='#2E6E94';g.lineWidth=1;g.setLineDash([2,2]);g.strokeRect(pd,y(w80.hi),W-2*pd,y(w80.lo)-y(w80.hi));g.setLineDash([]);g.fillStyle='#2E6E94';g.fillText('High prob zone',pd+4,y(w80.hi)-4)}
 if(w120){g.fillStyle='rgba(143,200,230,0.08)';g.fillRect(pd,y(w120.hi),W-2*pd,y(w120.lo)-y(w120.hi));g.strokeStyle='#8FC8E6';g.lineWidth=1;g.setLineDash([2,2]);g.strokeRect(pd,y(w120.hi),W-2*pd,y(w120.lo)-y(w120.hi));g.setLineDash([])}}
 function probSetups(stats,price,atr,dp){const out=[];stats.slice(0,8).filter(l=>l.bounce>=0.5).forEach((l,ix)=>{const above=l.p>price,dir=above?-1:1,stopD=0.5*atr,tgtD=2*atr,entry=l.p,stop=above?l.p+stopD:l.p-stopD,tgt=above?l.p-tgtD:l.p+tgtD,rr=tgtD/stopD,dist=Math.abs(l.p-price);out.push({idx:out.length,l,dir,side:dir===1?'BUY':'SELL',entry,stop,tgt,rr,dist,zlo:Math.min(entry,entry+(above?-0.25:0.25)*atr),zhi:Math.max(entry,entry+(above?-0.25:0.25)*atr),bounce:Math.round(l.bounce*100)})});return out.sort((a,b)=>a.dist-b.dist)}
-function probDrawSetups(c,setups,price,atr){const dp=price<10?5:price<1000?3:2,cv=$('prCv'),g=cv.getContext('2d'),W=cv.width,H=cv.height,pd=50,view=c.slice(-80);let hi=Math.max(...view.map(k=>k.high)),lo=Math.min(...view.map(k=>k.low));setups.forEach(q=>{hi=Math.max(hi,q.tgt,q.stop);lo=Math.min(lo,q.tgt,q.stop)});hi+=atr*0.5;lo-=atr*0.5;const rng=(hi-lo)||1,bw=(W-pd*2)/view.length,y=v=>H-pd-(v-lo)/rng*(H-pd*2);
+function mfForecast(c,K,N){const cl=c.map(k=>k.close),r=[];for(let i=1;i<cl.length;i++)r.push(Math.log(cl[i]/cl[i-1]));const m=r.reduce((x,y)=>x+y,0)/r.length,rr=r.map(x=>x-m);let sd=(c.length*13+Math.round(cl[cl.length-1]*1000))>>>0;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+const paths=[];for(let q=0;q<N;q++){let p=cl[cl.length-1];const pth=[p];for(let i=0;i<K;i++){p*=Math.exp(rr[Math.floor(rnd()*rr.length)]);pth.push(p)}paths.push(pth)}
+const out=[];let prev=cl[cl.length-1];for(let i=1;i<=K;i++){const col=paths.map(pp=>pp[i]).sort((x,y)=>x-y),med=col[Math.floor(N/2)],lo=col[Math.floor(N*0.1)],hi=col[Math.floor(N*0.9)];out.push({open:prev,close:med,high:Math.max(hi,prev,med),low:Math.min(lo,prev,med)});prev=med}return out}
+function probDrawSetups(c,setups,price,atr){const dp=price<10?5:price<1000?3:2,K=Math.max(1,+$('prK').value||12),fc=mfForecast(c,K,400),cv=$('prCv'),g=cv.getContext('2d'),W=cv.width,H=cv.height,pd=50,view=c.slice(-80),nV=view.length,slots=nV+K;
+let hi=Math.max(...view.map(k=>k.high),...fc.map(k=>k.high)),lo=Math.min(...view.map(k=>k.low),...fc.map(k=>k.low));setups.forEach(q=>{hi=Math.max(hi,q.tgt,q.stop);lo=Math.min(lo,q.tgt,q.stop)});hi+=atr*0.5;lo-=atr*0.5;
+const rng=(hi-lo)||1,bw=(W-pd*2)/slots,y=v=>H-pd-(v-lo)/rng*(H-pd*2),xc=i=>pd+i*bw+bw/2;
 cv.style.display='block';g.clearRect(0,0,W,H);g.fillStyle='#fff';g.fillRect(0,0,W,H);g.font='12px system-ui';
-view.forEach((k,i)=>{const x=pd+i*bw+bw/2,top=y(Math.max(k.open,k.close)),ht=Math.max(1,Math.abs(y(k.open)-y(k.close))),wid=Math.max(2,bw*0.6);g.strokeStyle='#000';g.lineWidth=1.5;g.beginPath();g.moveTo(x,y(k.high));g.lineTo(x,y(k.low));g.stroke();g.fillStyle=k.close>=k.open?'#8FC8E6':'#FFF8DC';g.fillRect(x-wid/2,top,wid,ht);g.strokeRect(x-wid/2,top,wid,ht)});
+view.forEach((k,i)=>{const X=xc(i),top=y(Math.max(k.open,k.close)),ht=Math.max(1,Math.abs(y(k.open)-y(k.close))),wd=Math.max(2,bw*0.6);g.strokeStyle='#000';g.lineWidth=1.5;g.setLineDash([]);g.beginPath();g.moveTo(X,y(k.high));g.lineTo(X,y(k.low));g.stroke();g.fillStyle=k.close>=k.open?'#8FC8E6':'#FFF8DC';g.fillRect(X-wd/2,top,wd,ht);g.strokeRect(X-wd/2,top,wd,ht)});
+const nowX=pd+nV*bw;g.strokeStyle='#000';g.lineWidth=2;g.setLineDash([4,3]);g.beginPath();g.moveTo(nowX,pd-10);g.lineTo(nowX,H-pd+10);g.stroke();g.setLineDash([]);g.fillStyle='#000';g.fillText('NOW',nowX+4,pd-12);
+fc.forEach((k,j)=>{const i=nV+j,X=xc(i),top=y(Math.max(k.open,k.close)),ht=Math.max(1,Math.abs(y(k.open)-y(k.close))),wd=Math.max(2,bw*0.6);g.strokeStyle='#2E6E94';g.lineWidth=1.3;g.setLineDash([3,2]);g.beginPath();g.moveTo(X,y(k.high));g.lineTo(X,y(k.low));g.stroke();g.fillStyle='rgba(46,110,148,0.22)';g.fillRect(X-wd/2,top,wd,ht);g.strokeRect(X-wd/2,top,wd,ht);g.setLineDash([])});
+g.fillStyle='#2E6E94';g.fillText('MicroFish '+K+' candles',nowX+4,H-pd+26);
 setups.forEach(q=>{const buy=q.dir===1;g.fillStyle=buy?'rgba(143,200,230,0.35)':'rgba(255,248,220,0.9)';g.fillRect(pd,y(q.zhi),W-2*pd,Math.max(2,y(q.zlo)-y(q.zhi)));
-[[q.entry,'#000',[],'entry '+q.entry.toFixed(dp)],[q.stop,'#b00020',[6,4],'stop '+q.stop.toFixed(dp)],[q.tgt,'#2E6E94',[6,4],'target '+q.tgt.toFixed(dp)]].forEach(a=>{g.strokeStyle=a[1];g.lineWidth=a[1]==='#000'?2:1.5;g.setLineDash(a[2]);g.beginPath();g.moveTo(pd,y(a[0]));g.lineTo(W-pd,y(a[0]));g.stroke();g.setLineDash([]);g.fillStyle=a[1];g.fillText(a[3]+' ('+q.side+' '+q.bounce+'%)',pd+4,y(a[0])-4)})});
-g.strokeStyle='#000';g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(pd,y(price));g.lineTo(W-pd,y(price));g.stroke();g.setLineDash([]);g.fillStyle='#000';g.fillText('NOW '+price.toFixed(dp),W-pd-90,y(price)+14)}
+[[q.entry,'#000',[],'entry '+q.entry.toFixed(dp)],[q.stop,'#b00020',[6,4],'stop '+q.stop.toFixed(dp)],[q.tgt,'#2E6E94',[6,4],'target '+q.tgt.toFixed(dp)]].forEach(a2=>{g.strokeStyle=a2[1];g.lineWidth=a2[1]==='#000'?2:1.5;g.setLineDash(a2[2]);g.beginPath();g.moveTo(pd,y(a2[0]));g.lineTo(W-pd,y(a2[0]));g.stroke();g.setLineDash([]);g.fillStyle=a2[1];g.fillText(a2[3]+' ('+q.side+' '+q.bounce+'%)',pd+4,y(a2[0])-4)})});
+g.strokeStyle='#000';g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(pd,y(price));g.lineTo(nowX,y(price));g.stroke();g.setLineDash([])}
 let prBusy=false,probLast=null;
 function probRun(){if(prBusy)return;prBusy=true;$('prBtn').disabled=true;const fin=m=>{prBusy=false;$('prBtn').disabled=false;if(m)$('prProg').textContent=m};
 const a=$('prA').value,sym=SYM[a],gran=+$('prTf').value,K=+$('prK').value,minV=+$('prMinV').value,o=$('prOut');
@@ -872,7 +898,7 @@ if(!stats.length){o.innerHTML='<div class="verdict"><b>Not enough visits to any 
 const ph=phase(),m=mins(),STARTS=[[120,0],[600,1],[720,2],[900,3],[1020,4],[1200,5]];let nx=STARTS.find(x=>x[0]>m)||[STARTS[0][0]+1440,0];const nextPh=nx[1],minsLeft=nx[0]-m,nextB=nx[0];
 const near=stats.filter(l=>Math.abs(l.p-price)<=5*atr),top=stats.slice(0,8),w80=top.filter(l=>l.bounce>=0.7),w50=top.filter(l=>l.bounce>=0.5&&l.bounce<0.7);
 const zone80=w80.length?{lo:Math.min(...w80.map(l=>l.p))-atr*0.3,hi:Math.max(...w80.map(l=>l.p))+atr*0.3}:null,zone50=w50.length?{lo:Math.min(...w50.map(l=>l.p))-atr*0.3,hi:Math.max(...w50.map(l=>l.p))+atr*0.3}:null;
-const setups=probSetups(stats,price,atr,dp);probLast={a,dp,setups};setups.filter(q=>q.dist<=atr*3).forEach(q=>addSig('Probability',a,q.side,true,'Armed setup near '+q.l.p.toFixed(dp)+' ('+q.bounce+'% bounce), entry zone '+q.zlo.toFixed(dp)+'-'+q.zhi.toFixed(dp)));probDrawSetups(c,setups.slice(0,3),price,atr);
+const setups=probSetups(stats,price,atr,dp);probLast={a,dp,setups};if($('prSnip')&&$('prSnip').checked){snConfluenceFor(a,sx=>{const el=document.createElement('div');el.className='verdict';el.innerHTML='<b>Sniper confluence:</b> '+esc(sx.msg)+(sx.dir?' · matches probability setups '+(setups.some(q=>q.side===sx.dir)?'(yes)':'(no)'):'');$('prOut').prepend(el)})}setups.filter(q=>q.dist<=atr*3).forEach(q=>addSig('Probability',a,q.side,true,'Armed setup near '+q.l.p.toFixed(dp)+' ('+q.bounce+'% bounce), entry zone '+q.zlo.toFixed(dp)+'-'+q.zhi.toFixed(dp)));probDrawSetups(c,setups.slice(0,3),price,atr);
 const catNote=`Next Catalyst phase: <b>${PH[nextPh][0]}</b> in <b>${minsLeft} min</b> (${PH[nextPh][4]}). `;
 const phaseCls=[0,4,5].includes(ph)?'No trade phase':'Entry window';
 o.innerHTML=`<div class="verdict"><b>${esc(a)}: ${stats.length} levels found with ${minV}+ visits</b><br>${catNote}Phase now: <b>${PH[ph][0]}</b> (${phaseCls}).</div>`;
@@ -1086,12 +1112,12 @@ function ukMin(t){const d=new Date(t*1000);return d.getUTCHours()*60+d.getUTCMin
 function sweepRecent(c,look){const n=c.length,atr=atrOf(c),buf=atr*0.1,L=findLevels(c.slice(0,n-look),0.001).filter(l=>l.n>=2);let best=null;
 for(let j=n-look;j<n;j++){const k=c[j];for(const l of L){if(k.high>l.p+buf&&k.close<l.p-buf)best={j,side:'SELL',level:l.p,t:k.t};if(k.low<l.p-buf&&k.close>l.p+buf)best={j,side:'BUY',level:l.p,t:k.t}}}return best}
 function alignEval(c){const atr=atrOf(c),px=c[c.length-1].close,dp=px<10?5:px<1000?3:2;if(!(atr>0)||c.length<60)return null;
-const sw=sweepRecent(c,12);const nowM=now().getHours()*60+now().getMinutes();
-if(sw){const m=ukMin(sw.t);if(m>=690&&m<=765)return{state:'SWEEP DONE',side:sw.side,level:sw.level,dp,atr,px,when:m}}
+const sw=sweepRecent(c,12);const nowM=now().getHours()*60+now().getMinutes(),H=Math.floor(nowM/45)*45;
+if(sw){const m=ukMin(sw.t);if(m>=H-30&&m<=H+45)return{state:'SWEEP DONE',side:sw.side,level:sw.level,dp,atr,px,when:m,hour:H}}
 const L=findLevels(c.slice(0,-12),0.001).filter(l=>l.n>=2);if(!L.length)return null;
 let best=null;L.forEach(l=>{const d=Math.abs(l.p-px);if(!best||d<best.d)best={d,l}});const dist=best.d/atr,side=best.l.p>px?'SELL':'BUY';
 if(dist<=1)return{state:'IN PROXIMITY',side,level:best.l.p,dp,atr,px,dist};
-if(dist<=3&&nowM>=660&&nowM<=720)return{state:'ANTICIPATED',side,level:best.l.p,dp,atr,px,dist};return null}
+if(dist<=3&&nowM-H<=15)return{state:'ANTICIPATED',side,level:best.l.p,dp,atr,px,dist,hour:H};return null}
 let alBusy=false;
 function alignRun(){if(alBusy)return;alBusy=true;$('alBtn').disabled=true;const fin=m=>{alBusy=false;$('alBtn').disabled=false;if(m)$('alOut').textContent=m};
 withSyms(()=>{if(!allSyms.length){fin('Could not load the instrument list. Open Market Watch and check the Feed log.');return}
@@ -1101,7 +1127,7 @@ scanList(items,(g,t)=>{$('alProg').textContent=g+' of '+t+' scanned'},res=>{cons
 const rank={'SWEEP DONE':0,'IN PROXIMITY':1,'ANTICIPATED':2};rows.sort((a,b)=>rank[a.state]-rank[b.state]||a.dist-b.dist||0);
 rows.forEach(r=>addSig('Catalyst 12:00',r.it.name,r.side,r.state==='SWEEP DONE',r.state+' at '+r.level.toFixed(r.dp)+(r.state==='SWEEP DONE'?' (sweep at '+String(Math.floor(r.when/60)).padStart(2,'0')+':'+String(r.when%60).padStart(2,'0')+' UK)':'')));
 $('alProg').textContent='';const d=now();
-$('alOut').innerHTML=`<p><b>${rows.length} aligned</b> at ${pad(d.getHours())}:${pad(d.getMinutes())} UK. ${rows.filter(r=>r.state==='SWEEP DONE').length} sweep done, ${rows.filter(r=>r.state==='IN PROXIMITY').length} in proximity, ${rows.filter(r=>r.state==='ANTICIPATED').length} anticipated.</p>`+(rows.length?rows.map(r=>`<div class="verdict ${r.state==='SWEEP DONE'?'go':''}"><b>${esc(r.it.name)}</b> <span class="small">${esc(r.it.code)}</span><br><b>${r.state}</b>: level ${r.level.toFixed(r.dp)}, lean ${r.side}${r.dist!==undefined?', '+r.dist.toFixed(1)+' ATR away':''}.<br><button class="btn blue" data-alc="${esc(r.it.code)}" data-aln="${esc(r.it.name)}">Load in checker</button></div>`).join(''):'<p>Nothing lines up with 12:00 right now.</p>');fin()})})}
+const cm=Math.floor((d.getHours()*60+d.getMinutes())/45)*45,ce=cm+45;const hm=x=>pad(Math.floor(x/60)%24)+':'+pad(x%60);$('alOut').innerHTML=`<p><b>${rows.length} aligned</b> for cycle ${hm(cm)} to ${hm(ce%1440)} UK, scanned at ${pad(d.getHours())}:${pad(d.getMinutes())}. ${rows.filter(r=>r.state==='SWEEP DONE').length} sweep done, ${rows.filter(r=>r.state==='IN PROXIMITY').length} in proximity, ${rows.filter(r=>r.state==='ANTICIPATED').length} anticipated.</p>`+(rows.length?rows.map(r=>`<div class="verdict ${r.state==='SWEEP DONE'?'go':''}"><b>${esc(r.it.name)}</b> <span class="small">${esc(r.it.code)}</span><br><b>${r.state}</b>: level ${r.level.toFixed(r.dp)}, lean ${r.side}${r.dist!==undefined?', '+r.dist.toFixed(1)+' ATR away':''}.<br><button class="btn blue" data-alc="${esc(r.it.code)}" data-aln="${esc(r.it.name)}">Load in checker</button></div>`).join(''):'<p>Nothing lines up with 12:00 right now.</p>');fin()})})}
 $('alBtn').onclick=alignRun;
 $('alOut').onclick=e=>{const b=e.target.closest?e.target.closest('button'):null;if(!b||!b.dataset.alc)return;const k=b.dataset.aln;if(!SYM[k])SYM[k]=b.dataset.alc;if(![].slice.call($('qAsset').options).some(o=>o.value===k)){const o=document.createElement('option');o.value=k;o.textContent=k;$('qAsset').appendChild(o)}$('qAsset').value=k;show('home');toast(k+' loaded in the checker')};
 /*ENDALIGN*/
@@ -1305,6 +1331,111 @@ out.innerHTML=hits.length?`<p><b>${hits.length} with a recent divergence.</b></p
 $('dmGo').onclick=dmRead;$('dmFish').onclick=dmFishRun;$('dmScan').onclick=dmScan;
 $('dmScanOut').onclick=e=>{const b=e.target.closest?e.target.closest('button'):null;if(!b||!b.dataset.dmc)return;const k=b.dataset.dmn;if(!SYM[k])SYM[k]=b.dataset.dmc;if(![].slice.call($('qAsset').options).some(o=>o.value===k)){const o=document.createElement('option');o.value=k;o.textContent=k;$('qAsset').appendChild(o)}$('qAsset').value=k;show('home');toast(k+' loaded')};
 /*ENDDIVMF*/
+
+/*HOURLY*/
+function catLiveRender(){const el=$('catLive');if(!el)return;const d=now(),m=d.getHours()*60+d.getMinutes(),S=Math.floor(m/45)*45,E=(S+45)%1440,toNext=(E-m+1440)%1440,cp=catPhase(d);
+const hm=x=>pad(Math.floor(x/60)%24)+':'+pad(x%60);
+el.innerHTML=`<p><b>Cycle ${cp.cycleNo} of 32: ${hm(S)} to ${hm(E)}</b> · <b>Phase ${esc(cp.code)} (${esc(cp.name)})</b> · ${cp.tradeable?'<b>TRADEABLE</b>':'WAIT'}</p><p class="small">Next cycle starts at ${hm(E)}, in ${toNext} min. The alignment scan runs at each cycle start.</p>`}
+let lastAutoCycle=null;
+setInterval(()=>{catLiveRender();const d=now(),m=d.getHours()*60+d.getMinutes(),S=Math.floor(m/45)*45;if(lastAutoCycle!==S&&m-S<=5&&typeof alignRun==='function'){lastAutoCycle=S;if(!alBusy){tlog('[CATALYST] Cycle '+pad(Math.floor(S/60))+':'+pad(S%60)+' opened. Running the alignment scan.');alignRun()}}},1000);
+/*ENDHOURLY*/
+
+/*SNIPER*/
+function snMinute(t){const d=new Date(t*1000);return d.getUTCHours()*60+d.getUTCMinutes()}
+function snBucket(c,i,sec){const t0=Math.floor(c[i].t/sec)*sec;let f=i;while(f>0&&c[f-1].t>=t0)f--;return c[i].close>=c[f].open?'G':'R'}
+function snEvents(c,mode,winMin,K){const ev=[];const m=c.map(k=>snMinute(k.t));let i=0;
+while(i<c.length){const mi=m[i];const isStart=mode==='noon'?mi===720:mi%45===0;if(!isStart){i++;continue}
+const S=mi;let e=i;while(e<c.length&&c[e].t-c[i].t<winMin*60)e++;const w=c.slice(i,e);
+const g=w.findIndex(k=>k.close>k.open);if(g<0){i=Math.max(e,i+1);continue}
+let r=-1;for(let j=g+1;j<w.length;j++){if(w[j].close<w[j].open){r=j;break}}if(r<0){i=Math.max(e,i+1);continue}
+let L=0;for(let j=g;j<r;j++)if(w[j].close>w[j].open)L++;
+const A=w[g].open,B=w[r].close,runHi=Math.max(...w.slice(g,r).map(k=>k.high));
+const base=i+r;let sweepHi=-Infinity,entryIdx=-1;
+for(let j=base+1;j<c.length&&j<base+K;j++){if(c[j].high>runHi)sweepHi=Math.max(sweepHi,c[j].high);if(sweepHi>-Infinity&&c[j].close<B&&c[j].close<c[j].open){entryIdx=j;break}}
+if(entryIdx<0){i=Math.max(e,i+1);continue}
+const entry=c[entryIdx].close,stop=sweepHi,target=A,risk=stop-entry,rew=entry-target;
+if(!(risk>0&&rew>0)){i=Math.max(e,i+1);continue}
+let R=0,res='open';for(let j=entryIdx+1;j<c.length&&j<=entryIdx+K;j++){if(c[j].high>=stop){R=-1;res='stop';break}if(c[j].low<=target){R=rew/risk;res='target';break}}
+ev.push({i:entryIdx,t:c[entryIdx].t,start:S,immediate:L===1,L,tag5:snBucket(c,entryIdx,300),tag15:snBucket(c,entryIdx,900),entry,stop,target,A,B,runHi,R,res});
+i=Math.max(e,entryIdx+1)}
+return ev}
+function snGroupStats(ev){const grp=(f)=>{const x=ev.filter(f);const n=x.length,w=x.filter(e=>e.R>0).length,avg=n?x.reduce((a,e)=>a+e.R,0)/n:null;return{n,w,avg,wr:n?w/n:null}};
+const fmt=g=>g.n?(g.n+' trades, win '+(g.wr*100).toFixed(0)+'%, avg '+g.avg.toFixed(2)+' R'):'no trades';
+const rows=[['All entries',grp(()=>true)],['Immediate red (one green, then red)',grp(e=>e.immediate)],['Delayed red (two or more greens first)',grp(e=>!e.immediate)],['5-minute red at entry',grp(e=>e.tag5==='R')],['5-minute green at entry',grp(e=>e.tag5==='G')],['15-minute red at entry',grp(e=>e.tag15==='R')],['15-minute green at entry',grp(e=>e.tag15==='G')],['Immediate and 5-minute red',grp(e=>e.immediate&&e.tag5==='R')],['Immediate and 15-minute red',grp(e=>e.immediate&&e.tag15==='R')]];
+return rows.map(([k,g])=>`<div class="ag"><span><b>${esc(k)}</b><br><span class="small">${fmt(g)}</span></span></div>`).join('')}
+function snLiveStatus(c){const m=snMinute(c[c.length-1].t),S=m%45===0?m:Math.floor(m/45)*45;const ws=c.filter(k=>snMinute(k.t)>=S&&snMinute(k.t)<S+45&&k.t>=c[c.length-1].t-45*60);
+if(!ws.length)return'No candles in the current window yet.';const g=ws.findIndex(k=>k.close>k.open);if(g<0)return'Window open. Waiting for the first GREEN 1-minute candle.';
+let r=-1;for(let j=g+1;j<ws.length;j++)if(ws[j].close<ws[j].open){r=j;break}if(r<0)return'Green seen at '+ws[g].open.toFixed(3)+' (A). Waiting for the first RED candle to close (B).';
+const runHi=Math.max(...ws.slice(g,r).map(k=>k.high)),B=ws[r].close,last=c[c.length-1];
+if(last.high>runHi&&last.close>=B)return'Sweep above '+runHi.toFixed(3)+' in progress. Waiting for a RED close below B='+B.toFixed(3)+' to arm SELL.';
+if(last.high>runHi&&last.close<B&&last.close<last.open)return'SELL trigger on this candle at '+last.close.toFixed(3)+'. Stop '+last.high.toFixed(3)+', target A='+ws[g].open.toFixed(3)+'.';
+return'Range set: A='+ws[g].open.toFixed(3)+', B='+B.toFixed(3)+', run high '+runHi.toFixed(3)+'. Waiting for price to sweep above the run high.'}
+function snDraw(c,ev){const cv=$('snCv'),g=cv.getContext('2d'),W=cv.width,H=cv.height,pd=40,v=c.slice(-120),off=c.length-v.length;const hi=Math.max(...v.map(k=>k.high)),lo=Math.min(...v.map(k=>k.low)),rg=(hi-lo)||1,bw=(W-pd*2)/v.length,y=q=>H-pd-(q-lo)/rg*(H-pd*2),x=i=>pd+(i-off)*bw+bw/2;
+cv.style.display='block';g.fillStyle='#fff';g.fillRect(0,0,W,H);
+v.forEach((k,i)=>{const X=pd+i*bw+bw/2,top=y(Math.max(k.open,k.close)),ht=Math.max(1,Math.abs(y(k.open)-y(k.close))),wd=Math.max(1.5,bw*0.6);g.strokeStyle='#000';g.lineWidth=1;g.beginPath();g.moveTo(X,y(k.high));g.lineTo(X,y(k.low));g.stroke();g.fillStyle=k.close>=k.open?'#8FC8E6':'#FFF8DC';g.fillRect(X-wd/2,top,wd,ht);g.strokeRect(X-wd/2,top,wd,ht)});
+ev.filter(e=>e.i>=off).forEach(e=>{const X=x(e.i),Y=y(e.entry);g.fillStyle='#b00020';g.beginPath();g.moveTo(X,Y);g.lineTo(X-6,Y-12);g.lineTo(X+6,Y-12);g.fill();g.fillStyle='#000';g.font='11px system-ui';g.fillText('SELL '+(e.immediate?'imm':'del')+' 5m'+e.tag5+' 15m'+e.tag15,X-30,Y-16)});
+g.fillStyle='#000';g.fillText('1-minute candles, last 120',pd,14)}
+let snEvs=[],snCandles=null;
+function snRunLive(){const a=$('snAsset').value,sym=SYM[a];if(!sym){$('snLiveOut').textContent=a+' has no feed.';return}getCandles(sym,60,c=>{snCandles=c;$('snLiveOut').innerHTML='<div class="verdict go"><b>'+esc(a)+' 1-minute</b><br>'+esc(snLiveStatus(c))+'</div>'},m=>{$('snLiveOut').textContent=m},1000)}
+function snRunScan(){const a=$('snAsset').value,sym=SYM[a];if(!sym){$('snStat').textContent=a+' has no feed.';return}$('snStat').textContent='Loading 1000 one-minute candles for '+a+'...';
+getCandles(sym,60,c=>{snCandles=c;const mode=$('snMode').value,K=+$('snK').value;snEvs=snEvents(c,mode,45,K);$('snStat').textContent=snEvs.length+' sniper entries found in '+c.length+' candles.';
+$('snStats').innerHTML=snGroupStats(snEvs)+'<p class="small">Each line counts entries that were resolved within the look-ahead. A stop and a target inside the same candle count as a stop.</p>';
+snDraw(c,snEvs);$('snEv').innerHTML=snEvs.slice(-10).reverse().map(e=>`<div class="ag"><span><b>${hmsOf(e.t*1000)} UK</b> <span class="small">${e.immediate?'immediate':'delayed'} · 5m ${e.tag5} · 15m ${e.tag15}</span><br><span class="small">A ${e.A.toFixed(3)} · B ${e.B.toFixed(3)} · entry ${e.entry.toFixed(3)} · stop ${e.stop.toFixed(3)} · target ${e.target.toFixed(3)}</span></span><span class="st ${e.R>0?'p':'f'}">${e.res} ${e.R.toFixed(2)}R</span></div>`).join('')||'<p>No entries in this history.</p>'},m=>{$('snStat').textContent=m},1000)}
+$('snLive').onclick=snRunLive;$('snScan').onclick=snRunScan;
+function snSync(){const x=$('snAsset');if(x){x.innerHTML=$('qAsset').innerHTML;x.value=$('qAsset').value}}
+/*ENDSNIPER*/
+
+/*SNSIM*/
+function snCurrentLevels(c){const m=snMinute(c[c.length-1].t),S=m%45===0?m:Math.floor(m/45)*45;const ws=c.filter(k=>snMinute(k.t)>=S&&snMinute(k.t)<S+45&&k.t>=c[c.length-1].t-45*60);
+const g=ws.findIndex(k=>k.close>k.open);if(g<0)return null;let r=-1;for(let j=g+1;j<ws.length;j++)if(ws[j].close<ws[j].open){r=j;break}if(r<0)return null;
+return{A:ws[g].open,B:ws[r].close,runHi:Math.max(...ws.slice(g,r).map(k=>k.high))}}
+function snSimulate(c,K,N){const last=c[c.length-1].close,atr=atrOf(c),lv=snCurrentLevels(c);let dir,stop,target,src;
+if(lv){dir=-1;stop=lv.runHi;target=lv.A;src='sniper range (SELL: stop above run high, target at A)'}else{const sc=scoreAt(c,0.001);dir=sc.ok?sc.dir:1;stop=last-dir*atr;target=last+2*dir*atr;src='checker direction, 1 ATR stop, 2 ATR target'}
+const cl=c.map(k=>k.close),r=[];for(let i=1;i<cl.length;i++)r.push(Math.log(cl[i]/cl[i-1]));const mu=r.reduce((a,b)=>a+b,0)/r.length,rr=r.map(x=>x-mu);
+let sd=(c.length*31+Math.round(last*1000))>>>0;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+let tp=0,sl=0,no=0;const paths=[],bands=[];for(let i=0;i<K;i++)bands.push([]);
+for(let q=0;q<N;q++){let p=last,res=0;const pth=[p];for(let i=0;i<K;i++){p*=Math.exp(rr[Math.floor(rnd()*rr.length)]);pth.push(p);bands[i].push(p);if(!res){const hitT=dir===1?p>=target:p<=target,hitS=dir===1?p<=stop:p>=stop;if(hitT)res=1;else if(hitS)res=2}}res===1?tp++:res===2?sl++:no++;if(q<40)paths.push(pth)}
+const medians=bands.map(b=>{const x=b.slice().sort((a,b2)=>a-b2);return{med:x[Math.floor(x.length/2)],lo:x[Math.floor(x.length*0.1)],hi:x[Math.floor(x.length*0.9)]}});
+return{dir,stop,target,src,lv,last,tp:tp/N,sl:sl/N,no:no/N,paths,medians,atr}}
+function snSimDraw(c,S,K){const cv=$('snSimCv'),g=cv.getContext('2d'),W=cv.width,H=cv.height,pd=40,v=c.slice(-100),nV=v.length,slots=nV+K;const hi=Math.max(...v.map(k=>k.high),S.stop,S.target,...S.paths.flat()),lo=Math.min(...v.map(k=>k.low),S.stop,S.target,...S.paths.flat()),rg=(hi-lo)||1,bw=(W-pd*2)/slots,y=q=>H-pd-(q-lo)/rg*(H-pd*2),xc=i=>pd+i*bw+bw/2;
+cv.style.display='block';g.fillStyle='#fff';g.fillRect(0,0,W,H);g.font='12px system-ui';
+v.forEach((k,i)=>{const X=xc(i),top=y(Math.max(k.open,k.close)),ht=Math.max(1,Math.abs(y(k.open)-y(k.close))),wd=Math.max(1.5,bw*0.6);g.strokeStyle='#000';g.lineWidth=1;g.beginPath();g.moveTo(X,y(k.high));g.lineTo(X,y(k.low));g.stroke();g.fillStyle=k.close>=k.open?'#8FC8E6':'#FFF8DC';g.fillRect(X-wd/2,top,wd,ht);g.strokeRect(X-wd/2,top,wd,ht)});
+const nowX=pd+nV*bw;g.strokeStyle='#000';g.setLineDash([4,3]);g.beginPath();g.moveTo(nowX,pd-10);g.lineTo(nowX,H-pd+10);g.stroke();g.setLineDash([]);
+[[S.target,'#2E6E94','target'],[S.stop,'#b00020','stop']].forEach(([val,col,t])=>{g.strokeStyle=col;g.lineWidth=1.5;g.setLineDash([6,4]);g.beginPath();g.moveTo(pd,y(val));g.lineTo(W-pd,y(val));g.stroke();g.setLineDash([]);g.fillStyle=col;g.fillText(t+' '+val.toFixed(3),pd+4,y(val)-4)});
+g.strokeStyle='rgba(46,110,148,0.25)';g.lineWidth=1;S.paths.forEach(pt=>{g.beginPath();pt.forEach((q,i)=>{const X=xc(nV-1+i),Y=y(q);i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()});
+g.strokeStyle='#2E6E94';g.lineWidth=2;g.beginPath();S.medians.forEach((m2,i)=>{const X=xc(nV+i),Y=y(m2.med);i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke();
+g.fillStyle='#000';g.fillText('NOW',nowX+4,pd-12)}
+function snSimRun(){const a=$('snAsset').value,sym=SYM[a];if(!sym){$('snSimStat').textContent=a+' has no feed.';return}$('snSimStat').textContent='Loading candles and simulating...';
+getCandles(sym,60,c=>{const S=snSimulate(c,30,400);snSimDraw(c,S,30);const dp=S.last<10?5:S.last<1000?3:2;
+$('snSimStat').textContent='';$('snSimOut').innerHTML=`<div class="verdict ${S.dir===-1?'':'go'}"><b>${esc(a)}: ${S.dir===1?'BUY':'SELL'} look-ahead, next 30 one-minute candles</b><br>${esc(S.src)}.<br>Entry now ${S.last.toFixed(dp)}, stop ${S.stop.toFixed(dp)}, target ${S.target.toFixed(dp)}.<br>Random-path odds: target first <b>${(S.tp*100).toFixed(1)}%</b>, stop first <b>${(S.sl*100).toFixed(1)}%</b>, neither ${(S.no*100).toFixed(1)}%.<br><span class="small">${S.lv?'Range is set: this is the sniper SELL setup.':'No range set yet: this uses the checker direction.'} A coin flip with a 2:1 target gives about 33%. Simulated paths assume no edge.</span></div>`},m=>{$('snSimStat').textContent=m},400)}
+$('snSimGo').onclick=snSimRun;
+/*ENDSNSIM*/
+
+/*SNCMP*/
+function snCompare(){const a=$('snAsset').value,sym=SYM[a],out=$('snCmpOut');if(!sym){out.textContent=a+' has no feed.';return}out.textContent='Loading 1-minute and 5-minute history for '+a+'...';
+getCandles(sym,60,c1=>{getCandles(sym,300,c5=>{
+const K=+$('snK').value,ev=snEvents(c1,$('snMode').value,45,K),sn=ev.length?{n:ev.length,w:ev.filter(e=>e.R>0).length,avg:ev.reduce((x,e)=>x+e.R,0)/ev.length}:null;
+const sh=btStats(backtest(c5,24,0.001));
+const row=(name,n,wr,avg,note)=>`<div class="ag"><span><b>${esc(name)}</b><br><span class="small">${esc(note)}</span></span><span class="small">${n} trades · win ${wr===null?'n/a':(wr*100).toFixed(0)+'%'} · avg ${avg===null?'n/a':avg.toFixed(2)} R</span></div>`;
+out.innerHTML=`<div class="verdict"><b>${esc(a)}: Sniper vs Sharp on the same loaded history</b><br><span class="small">Sniper uses 1-minute candles (${c1.length} loaded). Sharp rules use 5-minute candles (${c5.length} loaded). Both use a 1:2 target and a stop at the opposing level. Compare only with the same sample size and read the caveats.</span></div>`+
+row('Sniper entry finder',sn?sn.n:0,sn?sn.w/sn.n:null,sn?sn.avg:null,'Sweep then red close back below B. Target A, stop run high.')+
+row('Sharp rules (backtest)',sh.n,sh.win,sh.exp,'Level touch with Total 15+, Repo 5+, Order Flow 2+, 1:2 target.')+
+`<p class="small">${sn&&sn.n<30?'Sniper has fewer than 30 trades: too few to decide. ':''}${sh.n<30?'Sharp has fewer than 30 trades: too few to decide. ':''}Neither backtest accounts for spreads or slippage. The better rule is the one with a clearly higher average R on many trades, not on one window.</p>`},f5=>{out.textContent=f5},1000)},f1=>{out.textContent=f1},1000)}
+$('snCmp').onclick=snCompare;
+/*ENDSNCMP*/
+
+/*SNCONF*/
+function snMirrorC(c){return c.map(k=>({t:k.t,open:-k.open,high:-k.low,low:-k.high,close:-k.close}))}
+function snStage(c1,dirMirror){const cc=dirMirror?snMirrorC(c1):c1;const lv=snCurrentLevels(cc);if(!lv)return{dir:null,stage:'none'};const last=cc[cc.length-1];
+if(last.high>lv.runHi&&last.close<lv.B&&last.close<last.open)return{dir:'SELL',stage:'trigger',A:lv.A,B:lv.B,runHi:lv.runHi};
+if(last.high>lv.runHi)return{dir:'SELL',stage:'sweep',A:lv.A,B:lv.B,runHi:lv.runHi};return{dir:'SELL',stage:'range',A:lv.A,B:lv.B,runHi:lv.runHi}}
+function snConfluence(c1){const dn=snStage(c1,false),up=snStage(c1,true);const a=dn.dir?{...dn,real:'SELL'}:null,b=up.dir?{...up,real:'BUY'}:null;
+const hot=[a,b].filter(x=>x&&(x.stage==='sweep'||x.stage==='trigger'));
+if(hot.length)return{...hot[0],msg:'Sniper '+hot[0].stage+' '+hot[0].real+' (A '+hot[0].A.toFixed(3)+', B '+hot[0].B.toFixed(3)+')'};
+const r=[a,b].filter(Boolean);return{dir:null,stage:r.length?'range':'none',msg:r.length?'Sniper range set, no sweep yet':'Sniper: no range set for this window'}}
+function snConfluenceFor(asset,cb){const sym=SYM[asset];if(!sym)return cb({dir:null,stage:'none',msg:'no feed'});getCandles(sym,60,c=>cb(snConfluence(c)),m=>cb({dir:null,stage:'none',msg:'sniper data unavailable: '+m}),1000)}
+function agSniperLine(a){snConfluenceFor(a,sx=>{const el=$('agSnip');if(el)el.innerHTML='<b>Sniper confluence:</b> '+esc(sx.msg)+' <span class="small">(shown as confluence, not counted in the 12 votes)</span>'})}
+/*ENDSNCONF*/
 shingoli();renderHist();profile();tick();setInterval(tick,1000);
 const h=location.hash.slice(1);show(pages[h]?h:'home');$('boot').style.display='none';
 </script></body></html>
