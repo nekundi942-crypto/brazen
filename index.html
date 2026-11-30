@@ -279,7 +279,7 @@ html,body{max-width:100%}html.nojs section[hidden]{display:block!important}
 <section id="page-metals" hidden><div class="card gold"><h2>Gold and Bitcoin: all agents</h2><p class="small">Every agent reads gold (XAUUSD) and bitcoin (BTCUSD) from the same candles, with MicroFish alongside. Rule-based readings from price only. Feeds are Deriv's, so prices can differ slightly from your broker.</p>
 <div class="row"><button class="btn" id="mtRefresh">Refresh gold and BTC</button></div><p class="small" id="mtStat"></p></div>
 <div class="row" style="grid-template-columns:1fr 1fr;gap:12px"><div class="card" id="mtGold"><h2>Gold (XAUUSD)</h2><div id="mtGoldOut" class="small">Press Refresh.</div></div><div class="card" id="mtBtc"><h2>Bitcoin (BTCUSD)</h2><div id="mtBtcOut" class="small">Press Refresh.</div></div></div>
-<div class="card gold"><h2>Live terminal: concepts</h2><p class="small">Cycles through the trading concepts list every few seconds and reports what the live data for gold and bitcoin shows for each. Concepts that need outside data (news, CPI, NFP, earnings, rates) are named as not computed from price.</p><div class="cterm" id="mtTerm" aria-live="polite" style="height:320px"></div><div class="row"><button class="btn blue" id="mtTermRun">Pause terminal</button></div></div></section>
+<div class="card gold"><h2>Live terminal: concepts</h2><p class="small">Cycles through the trading concepts list every few seconds and reports what the live data for gold and bitcoin shows for each. Concepts that need outside data (news, CPI, NFP, earnings, rates) are named as not computed from price.</p><div id="mtPanes" class="dgrid" aria-live="polite"></div><div class="row"><button class="btn blue" id="mtTermRun">Pause terminal</button></div></div></section>
 
 <section id="page-divmf" hidden>
 <div class="card gold"><h2>Divergence and MicroFish</h2><p class="small">Divergence compares price swings with RSI14. MicroFish simulates random paths from the last candles. Neither is a forecast: divergence is a context check, MicroFish shows room to move.</p>
@@ -620,7 +620,7 @@ withSyms(()=>scanAll(res=>{sharpBusy=false;const ph=phase(),win=[1,2,3].includes
 Object.keys(res).forEach(a=>{const c=res[a];if(!c)return;n++;const x=narr(c,a),sc=x.sc,dir=sc.ok?sc.dir:0,d=dir===1?'BUY':'SELL',rdy=sc.ok&&sc.conf+sc.repo>=15&&sc.repo>=5&&sc.of>=2&&!(lock[a]&&lock[a]!==d),t=c.slice(-14),atr=t.reduce((q,k)=>q+k.high-k.low,0)/t.length,p=x.price,dp=p<10?5:p<1000?3:2;
 if(rdy||x.at||x.ex||x.sweep)(rdy?R:W).push({a,x,sc,d,p,atr,dp,tot:sc.ok?sc.conf+sc.repo:0})});
 R.sort((u,v)=>v.tot-u.tot);W.sort((u,v)=>v.tot-u.tot);
-const rend=(R,W)=>{R.forEach(o=>addSig('Scalp finder',o.a,o.d,true,'Setup ready: entry '+o.p.toFixed(o.dp)+', 1:2'));
+const rend=(R,W)=>{sharpPair(R);R.forEach(o=>addSig('Scalp finder',o.a,o.d,true,'Setup ready: entry '+o.p.toFixed(o.dp)+', 1:2'));
 const card=o=>{const rdy=R.includes(o),sl=o.d==='BUY'?o.p-o.atr:o.p+o.atr,tp=o.d==='BUY'?o.p+2*o.atr:o.p-2*o.atr;return `<div class="verdict ${rdy?'go':''}"><b>${esc(o.a)}: ${rdy?'SCALP SETUP READY, '+o.d:'WATCHING'}</b> ${stampNow()}<br>${esc(o.x.line)}${o.why?' ('+o.why+')':''}`+(rdy?`<br>Entry ${o.p.toFixed(o.dp)} | Stop ${sl.toFixed(o.dp)} | Target ${tp.toFixed(o.dp)} (1:2)<br><span class="small">Confluence ${o.sc.conf}/18, Repo ${o.sc.repo}/10, Order Flow ${o.sc.of}/5</span><br><span class="small">M15 ${arrow(o.m&&o.m.m15)}, H1 ${arrow(o.m&&o.m.h1)}: both agree</span>`:'')+'</div>'};
 const d=now();$('sharpMeta').textContent='Scanned '+n+' assets at '+pad(d.getHours())+'h'+pad(d.getMinutes())+'. '+(win?'Inside an entry window.':'Outside the entry windows ('+PH[ph][0]+'), so treat setups as watch only.');
 $('sharpOut').innerHTML=(R.length?R.map(card).join(''):'<p><b>No scalp setups ready right now.</b></p>')+(W.length?'<h3>Watching</h3>'+W.map(card).join(''):'')+(n?'':'<p>No price data came back. Open Market Watch to check the feed.</p>')};
@@ -892,6 +892,8 @@ let hi=Math.max(...view.map(k=>k.high),...SC.candles.flat().map(k=>k.high)),lo=M
 const rng=(hi-lo)||1,bw=(W-pd*2)/slots,y=v=>H-pd-(v-lo)/rng*(H-pd*2),xc=i=>pd+i*bw+bw/2;
 cv.style.display='block';g.clearRect(0,0,W,H);g.fillStyle='#fff';g.fillRect(0,0,W,H);g.font='12px system-ui';
 view.forEach((k,i)=>{const X=xc(i),top=y(Math.max(k.open,k.close)),ht=Math.max(1,Math.abs(y(k.open)-y(k.close))),wd=Math.max(2,bw*0.6);g.strokeStyle='#000';g.lineWidth=1.5;g.setLineDash([]);g.beginPath();g.moveTo(X,y(k.high));g.lineTo(X,y(k.low));g.stroke();g.fillStyle=k.close>=k.open?'#8FC8E6':'#FFF8DC';g.fillRect(X-wd/2,top,wd,ht);g.strokeRect(X-wd/2,top,wd,ht)});
+const hiV=Math.max(...view.map(k=>k.high)),loV=Math.min(...view.map(k=>k.low)),fr=[[0,'0%'],[0.236,'23.6%'],[0.382,'38.2%'],[0.5,'50%'],[0.618,'61.8%'],[0.786,'78.6%'],[1,'100%']];g.font='10px system-ui';fr.forEach(([q,t])=>{const v=hiV-q*(hiV-loV);g.strokeStyle='rgba(184,134,11,0.85)';g.lineWidth=1;g.setLineDash([2,3]);g.beginPath();g.moveTo(pd,y(v));g.lineTo(W-pd,y(v));g.stroke();g.setLineDash([]);g.fillStyle='#8a6508';g.fillText('fib '+t,W-pd+2,y(v)+3)});
+{const cl0=c.map(k=>k.close),pers=[8,13,21,34,55,89],cols=['#E07A3A','#DEB95F','#2E6E94','#6B8E23','#7B5EA7','#8B0000'];pers.forEach((p,pi)=>{if(cl0.length<p+2)return;const E=EMA(cl0,p),off=c.length-nV;g.strokeStyle=cols[pi];g.lineWidth=1.2;g.setLineDash(pi%2?[4,2]:[]);g.beginPath();for(let i=0;i<nV;i++){const X=xc(i),Y=y(E[off+i]);i?g.lineTo(X,Y):g.moveTo(X,Y)}g.stroke();g.setLineDash([]);g.fillStyle=cols[pi];g.font='10px system-ui';g.fillText('EMA '+p,pd+2+pi*44,pd-22)})}
 const nowX=pd+nV*bw;g.strokeStyle='#000';g.lineWidth=2;g.setLineDash([4,3]);g.beginPath();g.moveTo(nowX,pd-10);g.lineTo(nowX,H-pd+10);g.stroke();g.setLineDash([]);g.fillStyle='#000';g.fillText('NOW',nowX+4,pd-12);
 const drawCandle=(k,X,alpha,dashed,solid)=>{const top=y(Math.max(k.open,k.close)),ht=Math.max(1,Math.abs(y(k.open)-y(k.close))),wd=Math.max(2,bw*0.6);g.globalAlpha=alpha;g.strokeStyle=solid?'#000':'#2E6E94';g.lineWidth=solid?1.6:1.1;g.setLineDash(dashed?[3,2]:[]);g.beginPath();g.moveTo(X,y(k.high));g.lineTo(X,y(k.low));g.stroke();g.fillStyle=k.close>=k.open?'rgba(46,110,148,0.55)':'rgba(255,248,220,0.95)';g.fillRect(X-wd/2,top,wd,ht);g.strokeRect(X-wd/2,top,wd,ht);g.setLineDash([]);g.globalAlpha=1};
 SC.candles.slice(1).forEach(cs=>cs.forEach((k,j)=>drawCandle(k,xc(nV+j),0.3,true,false)));
@@ -1160,7 +1162,7 @@ $('dnOpen').onclick=()=>{const v=load('donateLink','');if(!v){$('dnMsg').textCon
 /*ENDDASH*/
 
 /*METALS*/
-const MT_CONCEPTS=["Asset Class", "Bid & Ask", "Spread", "Liquidity", "Volatility", "Bull Market", "Bear Market", "Long Position", "Short Position", "Market Cap", "Volume", "Market Order", "Limit Order", "Stop-Loss Order (SL)", "Take-Profit Order (TP)", "Trailing Stop", "Slippage", "Fill", "Candlestick Chart", "OHLC (Open, High, Low, Close)", "Timeframe", "Support & Resistance", "Trendline", "Breakout", "Fakeout", "Moving Averages (SMA / EMA)", "RSI (Relative Strength Index)", "MACD", "Bollinger Bands", "Fibonacci Retracement", "Chart Patterns", "Candlestick Patterns", "Divergence", "Order Block (OB)", "Fair Value Gap (FVG) / Imbalance", "Liquidity Sweep / Stop Hunt", "Market Structure Shift (MSS)", "Break of Structure (BOS)", "Change of Character (CHoCH)", "Supply & Demand Zones", "Premium & Discount Arrays", "Macroeconomics", "Interest Rates", "Inflation / CPI", "GDP (Gross Domestic Product)", "NFP (Non-Farm Payrolls)", "Central Banks", "Earnings Report", "P/E Ratio (Price-to-Earnings)", "Market Sentiment", "Position Sizing", "Risk-to-Reward Ratio (R:R)", "Leverage", "Margin", "Margin Call", "Liquidation", "Drawdown", "Win Rate", "Expectancy", "Backtesting", "Forward Testing / Paper Trading", "Trading Plan / Journal", "FOMO (Fear Of Missing Out)", "Revenge Trading", "Overleveraging", "Scalping", "Day Trading", "Swing Trading", "Position Trading", "Pip / Tick / Point"];
+const MT_CONCEPTS=["Asset Class", "Bid & Ask", "Spread", "Liquidity", "Volatility", "Bull Market", "Bear Market", "Long Position", "Short Position", "Market Cap", "Volume", "Market Order", "Limit Order", "Stop-Loss Order (SL)", "Take-Profit Order (TP)", "Trailing Stop", "Slippage", "Fill", "Candlestick Chart", "OHLC (Open, High, Low, Close)", "Timeframe", "Support & Resistance", "Trendline", "Breakout", "Fakeout", "Moving Averages (SMA / EMA)", "RSI (Relative Strength Index)", "MACD", "Bollinger Bands", "Fibonacci Retracement", "Chart Patterns", "Candlestick Patterns", "Divergence", "Order Block (OB)", "Fair Value Gap (FVG) / Imbalance", "Liquidity Sweep / Stop Hunt", "Market Structure Shift (MSS)", "Break of Structure (BOS)", "Change of Character (CHoCH)", "Supply & Demand Zones", "Premium & Discount Arrays", "Macroeconomics", "Interest Rates", "Inflation / CPI", "GDP (Gross Domestic Product)", "NFP (Non-Farm Payrolls)", "Central Banks", "Earnings Report", "P/E Ratio (Price-to-Earnings)", "Market Sentiment", "Position Sizing", "Risk-to-Reward Ratio (R:R)", "Leverage", "Margin", "Margin Call", "Liquidation", "Drawdown", "Win Rate", "Expectancy", "Backtesting", "Forward Testing / Paper Trading", "Trading Plan / Journal", "FOMO (Fear Of Missing Out)", "Revenge Trading", "Overleveraging", "Scalping", "Day Trading", "Swing Trading", "Position Trading", "Pip / Tick / Point", "Fibonacci Sequence", "Moving Average Crossovers"];
 const MT_ASSETS=[['XAUUSD','Gold'],['BTCUSD','Bitcoin']];
 let mtData={},mtOn=true,mtIdx=0,mtTimer=null;
 function rsiOf(c,n){if(c.length<n+2)return null;let g=0,l=0;for(let i=c.length-n;i<c.length;i++){const d=c[i].close-c[i-1].close;if(d>0)g+=d;else l-=d}if(l===0)return 100;const rs=(g/n)/(l/n);return 100-100/(1+rs)}
@@ -1241,6 +1243,12 @@ out['Central Banks']='Not computed from price. Needs central bank decisions.';
 out['Earnings Report']='Not applicable to gold or bitcoin (no earnings).';
 out['P/E Ratio (Price-to-Earnings)']='Not applicable to gold or bitcoin (no earnings).';
 out['Bid & Ask']=out['Bid & Ask'];
+const FIBP=[8,13,21,34,55,89];const fibE=FIBP.map(p=>EMA(cl,p)[cl.length-1]);const stacked=fibE.every((v,j)=>j===0||fibE[j-1]>v)?'bullish stack (shorter above longer)':fibE.every((v,j)=>j===0||fibE[j-1]<v)?'bearish stack (shorter below longer)':'mixed stack';
+const rHi=Math.max(...c.slice(-100).map(k=>k.high)),rLo=Math.min(...c.slice(-100).map(k=>k.low)),fl=[0.236,0.382,0.5,0.618,0.786].map(q=>rHi-q*(rHi-rLo));const near=fl.map((v,j)=>({v,j})).sort((x,y)=>Math.abs(x.v-px)-Math.abs(y.v-px))[0];
+out['Fibonacci Sequence']=`Fib-period EMAs (8,13,21,34,55,89): ${stacked}. Price ${px>fibE[2]?'above':'below'} the 21 EMA. Nearest retracement of the 100-candle range: ${['23.6%','38.2%','50%','61.8%','78.6%'][near.j]} at ${f(near.v)}.`;
+const pairs=[[9,21],[21,50],[50,200]];const cx=[];pairs.forEach(([a1,b1])=>{const A=EMA(cl,a1),B=EMA(cl,b1);for(let i=cl.length-20;i<cl.length;i++){if(i<1)continue;const pre=A[i-1]-B[i-1],now=A[i]-B[i];if(pre<=0&&now>0)cx.push(`EMA${a1}/${b1} bullish cross ${cl.length-1-i} candle(s) ago`);if(pre>=0&&now<0)cx.push(`EMA${a1}/${b1} bearish cross ${cl.length-1-i} candle(s) ago`)}});
+const above=pairs.map(([a1])=>EMA(cl,a1)[cl.length-1]).filter(v=>px>v).length;
+out['Moving Average Crossovers']=(cx.length?cx.slice(-3).join('; '):'no EMA 9/21, 21/50 or 50/200 cross in the last 20 candles')+`. Price above ${above} of 3 tracked EMAs (9, 21, 50).`;
 return out}
 async function mtLoad(code,name){return new Promise(res=>{getCandles(code,300,c=>res({c}),m=>res({err:m}),400)})}
 function mtAgentsHtml(a,c){const it={code:SYM[a],name:a,mk:''};const S=btStats(backtest(c,24,0.001));const r=runAgents(c,it,{n:S.n,win:S.win},null);return{r,S}}
@@ -1254,9 +1262,12 @@ box.innerHTML=mtInfo(a,c,r,fr)+`<p><b>${esc(label)} ${px.toFixed(dp)}</b> · cou
 r.V.map((v,i)=>`<div class="ag"><span><span style="display:inline-flex;gap:8px;align-items:center">${agIcon(CAG[i]?CAG[i][0]:'',28)}<b>${esc(CAG[i]?CAG[i][0]:'')}</b></span> <span class="small">${esc(CAG[i]?CAG[i][1]:'')}</span><br><span class="small">${esc(v[1])}</span></span><span class="st ${['f','p','w'][v[0]]}">${['FAIL','PASS','WAIT'][v[0]]}</span></div>`).join('')+
 `<div class="ag"><span><b>M15 + H1 gate</b><br><span class="small">${esc(r.G[1])}</span></span><span class="st ${['f','p','w'][r.G[0]]}">${['FAIL','PASS','WAIT'][r.G[0]]}</span></div>`}
 st.textContent='Updated at '+(()=>{const d=now();return pad(d.getHours())+':'+pad(d.getMinutes())})()+' UK.'}
-function mtTermLine(){if(!Object.keys(mtData).length)return;const concept=MT_CONCEPTS[mtIdx%MT_CONCEPTS.length];mtIdx++;const d=now(),tm=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
-const parts=MT_ASSETS.filter(([a])=>mtData[a]).map(([a,label])=>{const t=mtData[a].t,v=t[concept];return label+': '+(v===undefined?'not computed for this concept':v)});
-const el=$('mtTerm');el.textContent=tm+'  '+concept+'\n  '+parts.join('\n  ')+'\n\n'+el.textContent.slice(0,6000);}
+let mtSeq=0;
+function mtPanesBuild(){const host=$('mtPanes');if(!host||host.childElementCount)return;host.innerHTML=MT_GROUPS.map((g,i)=>`<div class="dtile" style="min-height:120px"><h3 style="font-size:14px">${esc(g[0])}</h3><div class="cterm" id="mtPane${i}" style="height:200px;font-size:12px;white-space:normal"></div></div>`).join('')}
+function mtTermLine(){if(!Object.keys(mtData).length)return;mtPanesBuild();const all=MT_GROUPS.flatMap((g,gi)=>g[1].map(c=>({c,gi})));const it=all[mtSeq%all.length];mtSeq++;
+const d=now(),tm=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());const lines=MT_ASSETS.filter(([a])=>mtData[a]).map(([a,label])=>{const v=mtData[a].t[it.c];return label+': '+(v===undefined?'not computed here':v)});
+const pane=$('mtPane'+it.gi);if(!pane)return;const block=`<div style="border-bottom:1px solid #2E6E94;margin-bottom:6px;padding-bottom:4px"><b>${esc(it.c)}</b> <span class="small">${tm}</span><br><i>${esc(MT_DEF[it.c]||'')}</i><br>${lines.map(esc).join('<br>')}</div>`;
+pane.innerHTML=block+pane.innerHTML.slice(0,4000)}
 function mtStart(){clearInterval(mtTimer);mtTimer=setInterval(()=>{if(mtOn&&!$('page-metals').hidden)mtTermLine()},7000)}
 $('mtRefresh').onclick=mtRefresh;$('mtTermRun').onclick=()=>{mtOn=!mtOn;$('mtTermRun').textContent=mtOn?'Pause terminal':'Resume terminal'};
 setInterval(()=>{if(!$('page-metals').hidden&&Object.keys(mtData).length&&Date.now()-(mtData.XAUUSD?mtData.XAUUSD.ts:0)>60000)mtRefresh()},60000);
@@ -1448,6 +1459,104 @@ const r=[a,b].filter(Boolean);return{dir:null,stage:r.length?'range':'none',msg:
 function snConfluenceFor(asset,cb){const sym=SYM[asset];if(!sym)return cb({dir:null,stage:'none',msg:'no feed'});getCandles(sym,60,c=>cb(snConfluence(c)),m=>cb({dir:null,stage:'none',msg:'sniper data unavailable: '+m}),1000)}
 function agSniperLine(a){snConfluenceFor(a,sx=>{const el=$('agSnip');if(el)el.innerHTML='<b>Sniper confluence:</b> '+esc(sx.msg)+' <span class="small">(shown as confluence, not counted in the 12 votes)</span>'})}
 /*ENDSNCONF*/
+
+/*TEACH*/
+const MT_GROUPS=[
+['Basics and instruments',['Asset Class','Bid & Ask','Spread','Liquidity','Volatility','Bull Market','Bear Market','Long Position','Short Position','Market Cap','Volume','Pip / Tick / Point']],
+['Orders',['Market Order','Limit Order','Stop-Loss Order (SL)','Take-Profit Order (TP)','Trailing Stop','Slippage','Fill']],
+['Charts and timeframes',['Candlestick Chart','OHLC (Open, High, Low, Close)','Timeframe','Candlestick Patterns','Chart Patterns']],
+['Levels and trend',['Support & Resistance','Trendline','Breakout','Fakeout','Moving Averages (SMA / EMA)','Moving Average Crossovers','Fibonacci Retracement','Fibonacci Sequence','Bollinger Bands']],
+['Momentum',['RSI (Relative Strength Index)','MACD','Divergence']],
+['Smart money and ICT',['Order Block (OB)','Fair Value Gap (FVG) / Imbalance','Liquidity Sweep / Stop Hunt','Market Structure Shift (MSS)','Break of Structure (BOS)','Change of Character (CHoCH)','Supply & Demand Zones','Premium & Discount Arrays']],
+['Macro and fundamentals',['Macroeconomics','Interest Rates','Inflation / CPI','GDP (Gross Domestic Product)','NFP (Non-Farm Payrolls)','Central Banks','Earnings Report','P/E Ratio (Price-to-Earnings)','Market Sentiment']],
+['Risk and money',['Position Sizing','Risk-to-Reward Ratio (R:R)','Leverage','Margin','Margin Call','Liquidation','Drawdown','Win Rate','Expectancy','Overleveraging']],
+['Testing, style and discipline',['Backtesting','Forward Testing / Paper Trading','Trading Plan / Journal','FOMO (Fear Of Missing Out)','Revenge Trading','Scalping','Day Trading','Swing Trading','Position Trading']]
+];
+const MT_DEF={
+'Asset Class':'A group of similar instruments, such as metals or crypto. Each class behaves differently.',
+'Bid & Ask':'The bid is the price you can sell at; the ask is the price you can buy at. The gap between them is the spread.',
+'Spread':'The cost of entering a trade, the gap between bid and ask. Wider spreads hurt short-term trades most.',
+'Liquidity':'How easily an instrument can be bought or sold without moving the price. Also where stop orders cluster.',
+'Volatility':'How much price moves over time. ATR measures it: the average candle range.',
+'Bull Market':'A rising trend with higher highs and higher lows.',
+'Bear Market':'A falling trend with lower highs and lower lows.',
+'Long Position':'A trade that profits if price rises. You buy first, sell later.',
+'Short Position':'A trade that profits if price falls. You sell first, buy back later.',
+'Market Cap':'The total value of an asset. Mostly used for crypto; gold has no market cap in this sense.',
+'Volume':'How much was traded. Not available on the Deriv feed, so it is not measured here.',
+'Pip / Tick / Point':'The smallest price step. A pip or tick is the unit a price changes by.',
+'Market Order':'An order filled immediately at the current price.',
+'Limit Order':'An order filled only at your price or better.',
+'Stop-Loss Order (SL)':'An order that closes a losing trade at a set price to limit loss.',
+'Take-Profit Order (TP)':'An order that closes a winning trade at a set price to lock in gain.',
+'Trailing Stop':'A stop that moves with price in your favour and never moves back.',
+'Slippage':'The gap between the price you expected and the price you got, common during fast moves.',
+'Fill':'The actual price and time your order was executed.',
+'Candlestick Chart':'Each candle shows open, high, low and close for one time period.',
+'OHLC (Open, High, Low, Close)':'The four prices that make up one candle.',
+'Timeframe':'How long each candle covers. M1 is one minute, H1 one hour.',
+'Candlestick Patterns':'Single or small groups of candles that hint at a reversal or continuation.',
+'Chart Patterns':'Larger shapes over many candles, such as double tops, wedges and flags.',
+'Support & Resistance':'Price levels where price has turned before. Support holds from below; resistance caps from above.',
+'Trendline':'A line joining swing points that shows the direction of the trend.',
+'Breakout':'Price moves through a level with conviction, often closing beyond it.',
+'Fakeout':'A move through a level that fails and returns. Often a liquidity sweep.',
+'Moving Averages (SMA / EMA)':'An average of recent closes. The EMA weights recent prices more heavily.',
+'Moving Average Crossovers':'When a faster average crosses a slower one. Up-crosses suggest bullish momentum, down-crosses bearish.',
+'Fibonacci Retracement':'Levels (23.6, 38.2, 50, 61.8, 78.6%) where price often pauses when it pulls back.',
+'Fibonacci Sequence':'The numbers 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89. Traders use them as EMA periods and retracement levels.',
+'Bollinger Bands':'A middle average with bands two standard deviations away. Price touching the edges is often stretched.',
+'RSI (Relative Strength Index)':'A 0 to 100 momentum gauge. Above 70 is overbought, below 30 oversold.',
+'MACD':'Momentum shown as the gap between two EMAs. A cross of its signal line is a momentum shift.',
+'Divergence':'Price makes a new high or low that the momentum indicator does not confirm. A warning of a turn.',
+'Order Block (OB)':'The last opposite candle before a strong move. Price often returns to it.',
+'Fair Value Gap (FVG) / Imbalance':'A gap between candle wicks that shows one-sided buying or selling. Price often revisits it.',
+'Liquidity Sweep / Stop Hunt':'Price runs through a level where stops sit, then reverses.',
+'Market Structure Shift (MSS)':'Price breaks the last swing high or low, showing the trend may be changing.',
+'Break of Structure (BOS)':'Price breaks a swing point in the direction of the trend, confirming it continues.',
+'Change of Character (CHoCH)':'The first break against the prevailing trend, a sign of a possible reversal.',
+'Supply & Demand Zones':'Areas where price left quickly, showing unfilled orders. Supply above, demand below.',
+'Premium & Discount Arrays':'Above the range midpoint is premium (favours selling), below is discount (favours buying).',
+'Macroeconomics':'Large economic forces such as growth, inflation and rates. Not computed from price here.',
+'Interest Rates':'The cost of money set by central banks. Higher rates often weigh on gold.',
+'Inflation / CPI':'The measured rise in prices. Released on a schedule; not computed from price here.',
+'GDP (Gross Domestic Product)':'The total output of an economy. Its release can move markets.',
+'NFP (Non-Farm Payrolls)':'The US monthly jobs report. A major mover of the dollar and gold.',
+'Central Banks':'Institutions such as the US Federal Reserve that set rates. Their decisions move gold and crypto.',
+'Earnings Report':'A company profit report. Not applicable to gold or bitcoin.',
+'P/E Ratio (Price-to-Earnings)':'Share price divided by earnings per share. Not applicable to gold or bitcoin.',
+'Market Sentiment':'The mood of traders, from news and positioning. Not read from price here.',
+'Position Sizing':'How much you trade, set from your risk per trade and your stop distance.',
+'Risk-to-Reward Ratio (R:R)':'The potential gain compared with the potential loss. 1:2 means you aim to win twice what you risk.',
+'Leverage':'Borrowed money that multiplies gains and losses. Set by your broker.',
+'Margin':'The deposit needed to keep a leveraged position open.',
+'Margin Call':'A broker warning when your margin is too low to keep trades open.',
+'Liquidation':'The broker forcibly closing positions when margin runs out.',
+'Drawdown':'The fall from a peak balance to a later low. Measures how much you can lose in a row.',
+'Win Rate':'The share of trades that win. Only meaningful together with average R.',
+'Expectancy':'Average profit per trade in units of risk. Positive expectancy over many trades is the goal.',
+'Overleveraging':'Using too much size or leverage for your account, which makes small moves dangerous.',
+'Backtesting':'Testing a rule on past candles to see how it would have done.',
+'Forward Testing / Paper Trading':'Trading a rule live on demo or paper to see how it behaves in real time.',
+'Trading Plan / Journal':'A written set of rules and a log of every trade, used to learn from results.',
+'FOMO (Fear Of Missing Out)':'Chasing a move because you fear missing it. Usually leads to poor entries.',
+'Revenge Trading':'Trading again straight after a loss to win it back. A common way accounts are lost.',
+'Scalping':'Very short trades, minutes or less, aiming for small moves. Costs and spread matter most.',
+'Day Trading':'Opening and closing trades within the same day.',
+'Swing Trading':'Holding trades for days to weeks to capture larger moves.',
+'Position Trading':'Holding trades for months or longer, based on the larger trend.'
+};
+/*ENDTEACH*/
+
+/*PAIR*/
+function sharpPair(R){if(!R||!R.length)return;const list=R.slice(0,8),results=[];let pending=list.length;
+function sharpPairDraw(){try{const host=$('sharpOut');if(!host)return;const old=$('sharpPaired');if(old)old.remove();const paired=results.filter(x=>x.paired);
+const box=document.createElement('div');box.id='sharpPaired';
+box.innerHTML=paired.length?'<div class="verdict go"><b>PAIRED: Sharp setup + Sniper confirmation</b><br>'+paired.map(x=>esc(x.o.a)+' '+x.o.d+' ('+esc(x.sx.stage)+')').join('<br>')+'</div>':'<div class="verdict">No Sharp setup is paired with a sniper sweep or trigger yet.</div>';
+host.insertBefore(box,host.firstChild)}catch(e){console.log('sharpPair draw error',e)}}
+list.forEach(o=>{try{snConfluenceFor(o.a,sx=>{try{const paired=!!(sx&&sx.dir===o.d&&(sx.stage==='sweep'||sx.stage==='trigger'));results.push({o,sx,paired});if(paired)addSig('Sharp+Sniper',o.a,o.d,true,'PAIRED: scalp setup and sniper '+sx.stage)}catch(e){console.log('pair cb error',e)}pending--;if(pending===0)sharpPairDraw()})}catch(e){pending--;if(pending===0)sharpPairDraw()}});
+}
+/*ENDPAIR*/
 shingoli();renderHist();profile();tick();setInterval(tick,1000);
 const h=location.hash.slice(1);show(pages[h]?h:'home');$('boot').style.display='none';
 </script></body></html>
