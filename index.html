@@ -401,7 +401,7 @@ function list(id,arr){$(id).innerHTML=arr.map(esc).map(x=>'<div>'+x+'</div>').jo
 function profile(){const p=load('profile',null);if(!p)return;$('broker').value=p.b;fillServers();$('server').value=p.s;$('accType').value=p.t;$('badge').textContent=p.t+' PROFILE';$('profOut').textContent='Saved: '+p.b+', '+p.s+', '+p.t+'. '+(p.t==='REAL'?'Demo / Dry Run only unless Real confirmed.':'Demo / Dry Run.')}
 function fillServers(){$('server').innerHTML=servers[$('broker').value].map(s=>`<option>${s}</option>`).join('')}
 // wiring
-buildNav();$('qAsset').innerHTML=assets.map(a=>`<option>${a}</option>`).join('');fillServers();$('broker').onchange=fillServers;
+buildNav();navSimplify();$('qAsset').innerHTML=assets.map(a=>`<option>${a}</option>`).join('');fillServers();$('broker').onchange=fillServers;
 $('manualPhase').innerHTML='<option value="-1">Auto (follow clock)</option>'+PH.map((p,i)=>`<option value="${i}">${p[0]} ${p[1]}</option>`).join('');$('manualPhase').value=override;
 $('manualPhase').onchange=e=>{override=+e.target.value;save('override',override);renderPhases();toast(override<0?'Phase: auto':'Phase set: '+PH[override][0])};
 $('saveProfile').onclick=()=>{save('profile',{b:$('broker').value,s:$('server').value,t:$('accType').value});profile();toast('Profile saved')};
@@ -797,8 +797,8 @@ const render=(entries,note)=>{const f=$('pFilter').value;pRes=[];if(entries.leng
 let R=pRes.filter(r=>f==='bull'?r.pt.bias>0:f==='bear'?r.pt.bias<0:f==='conf'?r.pt.state==='confirmed':true);R.sort((u,v)=>(u.pt.state==='confirmed'?0:1)-(v.pt.state==='confirmed'?0:1)||((u.pt.brk===null?9e9:-u.pt.brk)-(v.pt.brk===null?9e9:-v.pt.brk)));
 const card=(r,k)=>{const p=r.pt,dp=Math.abs(r.c[r.c.length-1].close)<10?5:Math.abs(r.c[r.c.length-1].close)<1000?3:2,up=p.bias>0,rr=p.bias?Math.abs(p.target-r.c[r.c.length-1].close)/Math.abs(r.c[r.c.length-1].close-p.stop):0;
 return `<div class="verdict ${p.state==='confirmed'?'go':''}"><b>${esc(p.name)}</b> on <b>${esc(r.it.name)}</b> ${stampNow()}<br>${p.bias>0?'BULLISH':p.bias<0?'BEARISH':'NEUTRAL'}, ${p.state==='confirmed'?'break confirmed '+(r.c.length-1-p.brk)+' candle(s) ago':'still forming'}.<br>`+(p.state==='confirmed'?`Idea: ${up?'BUY':'SELL'}, stop ${p.stop.toFixed(dp)}, textbook target ${p.target.toFixed(dp)} (reward to risk ${rr.toFixed(1)} from the current price).`:`Watch for a close ${p.bias<0?'below':p.bias>0?'above':'outside the lines near'} ${p.trigger.toFixed(dp)}. Textbook target ${p.target.toFixed(dp)}.`)+`<br><button class="btn blue" data-k="${k}">Show chart</button><button class="btn blue" data-code="${esc(r.it.code)}" data-name="${esc(r.it.name)}">Load in checker</button></div>`};
-const conf=pRes.filter(r=>r.pt.state==='confirmed').length;out.innerHTML=`<p><b>${R.length} pattern(s) shown</b> (${pRes.length} found, ${conf} confirmed) in ${entries.length} instrument(s). ${note||''}</p>`+(R.length?R.slice(0,40).map((r,k)=>card(r,pRes.indexOf(r))).join(''):'<p>No patterns found with these settings.</p>');fin();if(pendingSig)drawSigChart()};
-if(scope==='one'){withSyms(()=>{const sym=SYM[a0];if(!sym){fin(a0+' has no Deriv price feed here.');return}getCandles(sym,gran,c=>render([{it:{code:sym,name:a0},c}]),m=>fin(m),400)})}
+const conf=pRes.filter(r=>r.pt.state==='confirmed').length;out.innerHTML=`<p><b>${R.length} pattern(s) shown</b> (${pRes.length} found, ${conf} confirmed) in ${entries.length} instrument(s). ${note||''}</p>`+(R.length?R.slice(0,40).map((r,k)=>card(r,pRes.indexOf(r))).join(''):'<p>No patterns found with these settings.</p>');fin();if(pendingSig)drawSigChart();if(scope==='one')patAfter(pRes,a0,pLastC)};
+if(scope==='one'){withSyms(()=>{const sym=SYM[a0];if(!sym){fin(a0+' has no Deriv price feed here.');return}patFetch(sym,gran,c=>render([{it:{code:sym,name:a0},c}]),m=>fin(m),400)})}
 else withSyms(()=>{if(!allSyms.length){fin('Could not load the instrument list from Deriv. Open Market Watch and check the Feed log.');return}const items=allSyms.filter(x=>x.exchange_is_open!==0&&!x.is_trading_suspended).map(x=>({code:x.underlying_symbol,name:x.underlying_symbol_name||x.underlying_symbol,mk:x.market_display_name||''}));
 out.textContent='Scanning '+items.length+' instruments...';scanList(items,(g,t)=>{$('pProg').textContent=g+' of '+t+' scanned'},res=>{$('pProg').textContent='';render(items.filter(it=>res[it.code]).map(it=>({it,c:res[it.code]})),'Needs 60+ candles per instrument.')},gran)})}
 $('pBtn').onclick=pFind;
@@ -878,7 +878,7 @@ function mfForecast(c,K,N){const cl=c.map(k=>k.close),r=[];for(let i=1;i<cl.leng
 const paths=[];for(let q=0;q<N;q++){let p=cl[cl.length-1];const pth=[p];for(let i=0;i<K;i++){p*=Math.exp(rr[Math.floor(rnd()*rr.length)]);pth.push(p)}paths.push(pth)}
 const out=[];let prev=cl[cl.length-1];for(let i=1;i<=K;i++){const col=paths.map(pp=>pp[i]).sort((x,y)=>x-y),med=col[Math.floor(N/2)],lo=col[Math.floor(N*0.1)],hi=col[Math.floor(N*0.9)];out.push({open:prev,close:med,high:Math.max(hi,prev,med),low:Math.min(lo,prev,med)});prev=med}return out}
 function mfScenarios(c,K){const cl=c.map(k=>k.close),r=[];for(let i=1;i<cl.length;i++)r.push(Math.log(cl[i]/cl[i-1]));const mu=r.reduce((a,b)=>a+b,0)/r.length,rr=r.map(x=>x-mu);const atr=atrOf(c),p0=cl[cl.length-1];
-let sd=(c.length*17+Math.round(p0*1000))>>>0;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
+let sd=20261201>>>0;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
 const N=1000,paths=[];for(let q=0;q<N;q++){let p=p0;const pth=[p0];for(let i=0;i<K;i++){p*=Math.exp(rr[Math.floor(rnd()*rr.length)]);pth.push(p)}paths.push(pth)}
 const edges=[-Infinity,-1.5,-0.5,0.5,1.5,Infinity],names=['strong down','down','flat','up','strong up'];const bins=names.map(()=>[]);
 paths.forEach(pth=>{const mv=(pth[K]-p0)/atr;let b=0;while(mv>edges[b+1])b++;bins[b].push(pth)});
@@ -906,7 +906,7 @@ let prBusy=false,probLast=null;
 function probRun(){if(prBusy)return;prBusy=true;$('prBtn').disabled=true;const fin=m=>{prBusy=false;$('prBtn').disabled=false;if(m)$('prProg').textContent=m};
 const a=$('prA').value,sym=SYM[a],gran=+$('prTf').value,K=+$('prK').value,minV=+$('prMinV').value,o=$('prOut');
 if(!sym){fin(a+' has no Deriv price feed here.');return}$('prProg').textContent='Loading 1000 candles for '+a+'...';
-getCandles(sym,gran,c=>{$('prProg').textContent='Analysing levels...';const price=c[c.length-1].close,atr=atrOf(c),dp=price<10?5:price<1000?3:2,buf=0.001,raw=findLevels(c,buf);
+probFetch(sym,gran,c=>{$('prProg').textContent='Analysing levels. Data refreshes every 10 minutes.';const price=c[c.length-1].close,atr=atrOf(c),dp=price<10?5:price<1000?3:2,buf=0.001,raw=findLevels(c,buf);
 const stats=raw.map(l=>{const st=visitStats(c,l,0.5,K);return{...l,...st}}).filter(l=>l.n>=minV).sort((a,b)=>b.bounce-a.bounce);
 if(!stats.length){o.innerHTML='<div class="verdict"><b>Not enough visits to any level.</b><br>Try a longer timeframe, fewer minimum visits, or more candles.</div>';fin('');return}
 const ph=phase(),m=mins(),STARTS=[[120,0],[600,1],[720,2],[900,3],[1020,4],[1200,5]];let nx=STARTS.find(x=>x[0]>m)||[STARTS[0][0]+1440,0];const nextPh=nx[1],minsLeft=nx[0]-m,nextB=nx[0];
@@ -919,7 +919,7 @@ o.innerHTML=`<div class="verdict"><b>${esc(a)}: ${stats.length} levels found wit
 o.innerHTML+=setups.length?'<h3>Chart setups (levels with 50%+ bounce)</h3>'+setups.slice(0,5).map(q=>`<div class="verdict ${q.bounce>=70?'go':''}"><b>${q.side} near ${q.l.p.toFixed(dp)}</b> (${q.bounce}% bounce, ${q.l.n} visits) ${stampNow()}<br>Entry zone ${q.zlo.toFixed(dp)} to ${q.zhi.toFixed(dp)} | Stop ${q.stop.toFixed(dp)} | Target ${q.tgt.toFixed(dp)} | Reward to risk ${q.rr.toFixed(1)}<br><button class="btn blue" data-log="${q.idx}">Log this setup</button><br><span class="small">${q.dist<=atr*0.5?'Price is at the level now. Wait for the entry candle.':q.dist<=atr*3?'Price is '+(q.dist/atr).toFixed(1)+' ATR away. ARMED: watch for price to reach the zone.':'Price is '+(q.dist/atr).toFixed(1)+' ATR away. FAR: not armed, check again when price is closer.'} Stop and target are set in ATR from the level, not from history.</span></div>`).join(''):'<div class="verdict">No level has a 50%+ bounce record with these settings, so there are no chart setups. Try a longer look-ahead or fewer minimum visits.</div>';
 o.innerHTML+=stats.slice(0,10).map(l=>{const dist=l.p-price,dir=dist>0?-1:1,be=bestEntry(l.visits,dir,c,K);const pct=Math.round(l.bounce*100),bkpct=Math.round(l.brk*100),inc=Math.round(l.inconclusive*100),above=dist>0,bg=pct>=70?'go':'';
 return`<div class="verdict ${bg}"><b>${l.p.toFixed(dp)}</b> — ${above?'above':'below'} current price by ${Math.abs(dist).toFixed(dp)} (${(Math.abs(dist)/atr).toFixed(1)} ATR). Touched ${l.n} times.<br>Bounce <b>${pct}%</b> | Break <b>${bkpct}%</b> | Inconclusive ${inc}%<br>${pct>=70?'<b>HIGH BOUNCE PROBABILITY</b>: price usually reversed here. ':pct>=50?'More bounces than breaks. ':bkpct>=60?'<b>Breaks more than bounces</b>: price usually pushed through. ':'Mixed results at this level. '}<br>${be?esc(be.hint)+'<br>':''}<span class="small">If price approaches from ${above?'below':'above'}: expect a ${above?'sell':'buy'} reaction. ${pct>=70?'Set your stop just beyond the level.':''}</span></div>`}).join('');
-fin('')},m=>{fin(m)},1000)}
+probAfter(setups,a,dp,atr,c);fin('')},m=>{fin(m)},1000)}
 $('prBtn').onclick=probRun;
 function syncPrAsset(){const x=$('prA');x.innerHTML=$('qAsset').innerHTML;x.value=$('qAsset').value}
 /*ENDPR*/
@@ -1334,9 +1334,9 @@ const rs=[];for(let i=20;i<=s.length;i++){const r=rsiOf(s.slice(0,i),14);rs.push
 rg2.strokeStyle='#8FC8E6';rg2.lineWidth=2;rg2.beginPath();rv.forEach((r,i)=>{if(r===null)return;const X=pd+i*(RW-pd*2)/rv.length,Y=RH-14-(r/100)*(RH-28);i?rg2.lineTo(X,Y):rg2.moveTo(X,Y)});rg2.stroke();
 rg2.fillStyle='#000';rg2.font='12px system-ui';rg2.fillText('RSI14 (70 / 30 lines)',6,14);[70,30].forEach(l=>{const Y=RH-14-(l/100)*(RH-28);rg2.strokeStyle='#999';rg2.setLineDash([3,3]);rg2.beginPath();rg2.moveTo(pd,Y);rg2.lineTo(RW-pd,Y);rg2.stroke();rg2.setLineDash([])})}
 function dmRead(){const a=$('dmAsset').value,sym=SYM[a],out=$('dmDiv');if(!sym){out.textContent=a+' has no price feed here.';return}$('dmStat').textContent='Loading candles for '+a+'...';
-getCandles(sym,300,c=>{const e=divEval(c,0);$('dmStat').textContent='';const pts=e.a?'Swing 1 RSI '+e.a.r.toFixed(1)+' at price '+e.a.p.toFixed(SYM?3:2)+'; swing 2 RSI '+e.b.r.toFixed(1)+' at price '+e.b.p.toFixed(3):'';
+divFetch(sym,300,c=>{const e=divEval(c,0);$('dmStat').textContent='';const pts=e.a?'Swing 1 RSI '+e.a.r.toFixed(1)+' at price '+e.a.p.toFixed(SYM?3:2)+'; swing 2 RSI '+e.b.r.toFixed(1)+' at price '+e.b.p.toFixed(3):'';
 out.innerHTML=`<div class="verdict ${e.state==='none'?'':'go'}"><b>${esc(a)}: ${esc(e.txt)}</b><br>${esc(pts)}</div>`;
-if(e.state==='none'){$('dmCv').style.display='none';$('dmRsi').style.display='none';return}dmDrawDiv(c,e)},m=>{$('dmStat').textContent=m},400)}
+if(e.state==='none'){$('dmCv').style.display='none';$('dmRsi').style.display='none';divAfter(e,a,c);return}dmDrawDiv(c,e);divAfter(e,a,c)},m=>{$('dmStat').textContent=m},300)}
 function dmPaths(c,dir,k,n){const cl=c.map(x=>x.close),r=[];for(let i=1;i<cl.length;i++)r.push(Math.log(cl[i]/cl[i-1]));const m=r.reduce((a,b)=>a+b,0)/r.length,rr=r.map(x=>x-m);const atr=atrOf(c),p0=cl[cl.length-1],sg=dir==='BUY'?1:-1;let sd=(c.length*7+Math.round(p0*1000))>>>0;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647};
 const paths=[];let tp=0,sl=0,no=0;const N=1000;for(let q=0;q<N;q++){let p=p0,res=0;const pth=[p0];for(let i=0;i<k;i++){p*=Math.exp(rr[Math.floor(rnd()*rr.length)]);pth.push(p);const mv=sg*(p-p0);if(!res){if(mv>=2*atr)res=1;else if(mv<=-atr)res=2}}res===1?tp++:res===2?sl++:no++;if(q<40)paths.push(pth)}
 return{tp:tp/N,sl:sl/N,no:no/N,paths,p0,atr}}
@@ -1557,6 +1557,72 @@ host.insertBefore(box,host.firstChild)}catch(e){console.log('sharpPair draw erro
 list.forEach(o=>{try{snConfluenceFor(o.a,sx=>{try{const paired=!!(sx&&sx.dir===o.d&&(sx.stage==='sweep'||sx.stage==='trigger'));results.push({o,sx,paired});if(paired)addSig('Sharp+Sniper',o.a,o.d,true,'PAIRED: scalp setup and sniper '+sx.stage)}catch(e){console.log('pair cb error',e)}pending--;if(pending===0)sharpPairDraw()})}catch(e){pending--;if(pending===0)sharpPairDraw()}});
 }
 /*ENDPAIR*/
+
+/*PROBCACHE*/
+const PROB_TTL=10*60*1000;let probCache={};
+function probFetch(sym,gran,ok,fail,cnt){const key=sym+'|'+gran,hit=probCache[key];
+if(hit&&Date.now()-hit.t<PROB_TTL){const mins=Math.max(1,Math.ceil((PROB_TTL-(Date.now()-hit.t))/60000)),msg='Using data from '+hmsOf(hit.t)+'. Next refresh in about '+mins+' min.';setTimeout(()=>{ok(hit.c);$('prProg').textContent=msg},0);return}
+getCandles(sym,gran,c=>{probCache[key]={t:Date.now(),c};ok(c)},fail,cnt||1000)}
+/*ENDPROBCACHE*/
+
+/*NAVSIMPLE*/
+function navSimplify(){const NAV_CORE=['home','prob','sniper','sharp','catalyst','bot','results','signals','dash'];const nav=$('nav');if(!nav)return;nav.querySelectorAll('button[data-p]').forEach(b=>{if(!NAV_CORE.includes(b.dataset.p))b.hidden=true});
+const mb=document.createElement('button');mb.textContent='MORE';mb.type='button';mb.id='navMore';mb.onclick=()=>{nav.querySelectorAll('button[data-p]').forEach(b=>{if(!NAV_CORE.includes(b.dataset.p))b.hidden=!b.hidden});mb.textContent=mb.textContent==='MORE'?'LESS':'MORE'};nav.appendChild(mb)}
+/*ENDNAVSIMPLE*/
+
+/*PROBSIG*/
+let probSigs=load('probSigs',[]);
+function probAfter(setups,a,dp,atr,c){const host=$('prOut');if(!host)return;const t0=Date.now();
+setups.filter(q=>q.dist<=3*atr).forEach(q=>{const dir=q.side==='BUY'?1:-1;const exists=probSigs.some(x=>x.asset===a&&x.side===q.side&&x.state==='open'&&Math.abs(x.level-q.l.p)<=0.5*atr);
+if(!exists){const risk=Math.abs(q.stop-q.entry);probSigs.unshift({asset:a,side:q.side,level:q.l.p,entry:q.entry,stop:q.stop,tp1:q.entry+dir*risk,tp2:q.entry+dir*2*risk,tp3:q.entry+dir*3*risk,t:t0,state:'open',hit:0,dp})}});
+probSigs.forEach(x=>{if(x.state!=='open'||x.asset!==a||!c)return;const d=x.side==='BUY'?1:-1;for(const k of c){if(!k.t||k.t*1000<=x.t)continue;
+ if(x.hit===0&&(d===1?k.low<=x.stop:k.high>=x.stop)){x.state='stop';break}
+ [[x.tp1,1],[x.tp2,2],[x.tp3,3]].forEach(([tp,n])=>{if(x.hit<n&&(d===1?k.high>=tp:k.low<=tp))x.hit=n});
+ if(x.hit===3){x.state='tp3';break}}});
+probSigs=probSigs.slice(0,100);save('probSigs',probSigs);
+const mine=probSigs.filter(x=>x.asset===a).slice(0,6);
+const rows=mine.map(x=>{const f=v=>v.toFixed(x.dp),st=x.state==='open'?'open, TP reached: '+(x.hit?'TP'+x.hit:'none'):x.state==='stop'?'stopped':'TP3 reached';return`<div class="ag"><span><b>${esc(x.side)} at ${f(x.level)}</b> <span class="small">first signal ${hmsOf(x.t)}</span><br><span class="small">entry ${f(x.entry)} · stop ${f(x.stop)} · TP1 ${f(x.tp1)} · TP2 ${f(x.tp2)} · TP3 ${f(x.tp3)}</span></span><span class="small">${esc(st)}</span></div>`}).join('');
+host.insertAdjacentHTML('beforeend','<div class="verdict" id="prSigBox"><b>Probability signals (first generation kept)</b><div id="prConf" class="small">Checking confluence...</div>'+(rows||'<div class="small">No armed setup yet for this asset.</div>')+'<div class="small">Each signal is fixed when first generated. TP1, TP2 and TP3 are 1R, 2R and 3R from entry.</div></div>');
+const sym=SYM[a];mtfFor(sym?[{code:sym,name:a}]:[],mm=>{const m=sym?mm[sym]:null;const cat=catPhase(now());snConfluenceFor(a,sx=>{const el=$('prConf');if(el)el.innerHTML='<b>Confluence:</b> Catalyst '+esc(cat.code)+' '+(cat.tradeable?'tradeable':'WAIT')+' · M15/H1 '+(m?arrow(m.m15)+'/'+arrow(m.h1):'n/a')+' · Sniper: '+esc(sx.msg)})})}
+/*ENDPROBSIG*/
+
+/*PATSIG*/
+let patSigs=load('patSigs',[]);
+function patFetch(sym,gran,ok,fail,cnt){const key=sym+'|'+gran,hit=probCache[key];
+if(hit&&Date.now()-hit.t<PROB_TTL){const mins=Math.max(1,Math.ceil((PROB_TTL-(Date.now()-hit.t))/60000));$('pProg').textContent='Using data from '+hmsOf(hit.t)+'. Next refresh in about '+mins+' min.';setTimeout(()=>ok(hit.c),0);return}
+getCandles(sym,gran,c=>{probCache[key]={t:Date.now(),c};ok(c)},fail,cnt||1000)}
+function patAfter(pr,a,c){const host=$('pOut');if(!host)return;const t0=Date.now();
+pr.filter(r=>r.pt.bias!==0&&(r.pt.state==='forming'||r.pt.state==='confirmed')).forEach(r=>{const p=r.pt,side=p.bias>0?'BUY':'SELL',dir=p.bias,entry=p.trigger,stop=p.stop,R=Math.abs(entry-stop);
+if(!(R>0))return;const exists=patSigs.some(x=>x.asset===a&&x.pattern===p.name&&x.state==='open'&&Math.abs(x.entry-entry)<=0.5*r.c[r.c.length-1].close*0.001);
+if(!exists)patSigs.unshift({asset:a,pattern:p.name,side,entry,stop,tp1:entry+dir*R,tp2:entry+dir*2*R,tp3:entry+dir*3*R,t:t0,state:'open',hit:0,dp:entry<10?5:entry<1000?3:2})});
+patSigs.forEach(x=>{if(x.state!=='open'||x.asset!==a||!c)return;const d=x.side==='BUY'?1:-1;for(const k of c){if(!k.t||k.t*1000<=x.t)continue;
+ if(x.hit===0&&(d===1?k.low<=x.stop:k.high>=x.stop)){x.state='stop';break}
+ [[x.tp1,1],[x.tp2,2],[x.tp3,3]].forEach(([tp,n])=>{if(x.hit<n&&(d===1?k.high>=tp:k.low<=tp))x.hit=n});if(x.hit===3){x.state='tp3';break}}});
+patSigs=patSigs.slice(0,100);save('patSigs',patSigs);
+const mine=patSigs.filter(x=>x.asset===a).slice(0,6);
+const rows=mine.map(x=>{const f=v=>v.toFixed(x.dp),st=x.state==='open'?'open, TP reached: '+(x.hit?'TP'+x.hit:'none'):x.state==='stop'?'stopped':'TP3 reached';return`<div class="ag"><span><b>${esc(x.side)} · ${esc(x.pattern)}</b> <span class="small">first signal ${hmsOf(x.t)}</span><br><span class="small">entry ${f(x.entry)} · stop ${f(x.stop)} · TP1 ${f(x.tp1)} · TP2 ${f(x.tp2)} · TP3 ${f(x.tp3)}</span></span><span class="small">${esc(st)}</span></div>`}).join('');
+host.insertAdjacentHTML('beforeend','<div class="verdict" id="patSigBox"><b>Pattern signals (first generation kept)</b><div id="patConf" class="small">Checking confluence...</div>'+(rows||'<div class="small">No armed pattern signal for this asset.</div>')+'<div class="small">Each signal is fixed when first generated. TP1, TP2 and TP3 are 1R, 2R and 3R from entry.</div></div>');
+const sym=SYM[a];mtfFor(sym?[{code:sym,name:a}]:[],mm=>{const m=sym?mm[sym]:null;const cat=catPhase(now());snConfluenceFor(a,sx=>{const el=$('patConf');if(el)el.innerHTML='<b>Confluence:</b> Catalyst '+esc(cat.code)+' '+(cat.tradeable?'tradeable':'WAIT')+' · M15/H1 '+(m?arrow(m.m15)+'/'+arrow(m.h1):'n/a')+' · Sniper: '+esc(sx.msg)})})}
+/*ENDPATSIG*/
+
+/*DIVSIG*/
+let divSigs=load('divSigs',[]);
+function divFetch(sym,gran,ok,fail,cnt){const key=sym+'|'+gran,hit=probCache[key];
+if(hit&&Date.now()-hit.t<PROB_TTL){const mins=Math.max(1,Math.ceil((PROB_TTL-(Date.now()-hit.t))/60000));$('dmStat').textContent='Using data from '+hmsOf(hit.t)+'. Next refresh in about '+mins+' min.';setTimeout(()=>ok(hit.c),0);return}
+getCandles(sym,gran,c=>{probCache[key]={t:Date.now(),c};ok(c)},fail,cnt||300)}
+function divAfter(e,a,c){const host=$('dmDiv');if(!host||!c||!c.length)return;const t0=Date.now();
+if(e.state!=='none'&&e.a&&e.b){const bull=e.state==='bullish',side=bull?'BUY':'SELL',dir=bull?1:-1,atr=atrOf(c),entry=c[c.length-1].close,stop=bull?e.b.p-0.2*atr:e.b.p+0.2*atr,R=Math.abs(entry-stop);
+const exists=divSigs.some(x=>x.asset===a&&x.side===side&&x.state==='open');
+if(!exists&&R>0)divSigs.unshift({asset:a,side,entry,stop,tp1:entry+dir*R,tp2:entry+dir*2*R,tp3:entry+dir*3*R,t:t0,state:'open',hit:0,dp:entry<10?5:entry<1000?3:2,kind:e.txt})}
+divSigs.forEach(x=>{if(x.state!=='open'||x.asset!==a)return;const d=x.side==='BUY'?1:-1;for(const k of c){if(!k.t||k.t*1000<=x.t)continue;
+ if(x.hit===0&&(d===1?k.low<=x.stop:k.high>=x.stop)){x.state='stop';break}
+ [[x.tp1,1],[x.tp2,2],[x.tp3,3]].forEach(([tp,n])=>{if(x.hit<n&&(d===1?k.high>=tp:k.low<=tp))x.hit=n});if(x.hit===3){x.state='tp3';break}}});
+divSigs=divSigs.slice(0,100);save('divSigs',divSigs);
+const mine=divSigs.filter(x=>x.asset===a).slice(0,6);
+const rows=mine.map(x=>{const f=v=>v.toFixed(x.dp),st=x.state==='open'?'open, TP reached: '+(x.hit?'TP'+x.hit:'none'):x.state==='stop'?'stopped':'TP3 reached';return`<div class="ag"><span><b>${esc(x.side)} · ${esc(x.kind||'divergence')}</b> <span class="small">first signal ${hmsOf(x.t)}</span><br><span class="small">entry ${f(x.entry)} · stop ${f(x.stop)} · TP1 ${f(x.tp1)} · TP2 ${f(x.tp2)} · TP3 ${f(x.tp3)}</span></span><span class="small">${esc(st)}</span></div>`}).join('');
+host.insertAdjacentHTML('beforeend','<div class="verdict" id="divSigBox"><b>Divergence signals (first generation kept)</b><div id="divConf" class="small">Checking confluence...</div>'+(rows||'<div class="small">No armed divergence signal for this asset.</div>')+'<div class="small">Each signal is fixed when first generated. Stop is 0.2 ATR beyond the second swing. TP1, TP2 and TP3 are 1R, 2R and 3R from entry.</div></div>');
+const sym=SYM[a];mtfFor(sym?[{code:sym,name:a}]:[],mm=>{const m=sym?mm[sym]:null;const cat=catPhase(now());snConfluenceFor(a,sx=>{const el=$('divConf');if(el)el.innerHTML='<b>Confluence:</b> Catalyst '+esc(cat.code)+' '+(cat.tradeable?'tradeable':'WAIT')+' · M15/H1 '+(m?arrow(m.m15)+'/'+arrow(m.h1):'n/a')+' · Sniper: '+esc(sx.msg)})})}
+/*ENDDIVSIG*/
 shingoli();renderHist();profile();tick();setInterval(tick,1000);
 const h=location.hash.slice(1);show(pages[h]?h:'home');$('boot').style.display='none';
 </script></body></html>
