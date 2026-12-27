@@ -296,6 +296,13 @@ html,body{max-width:100%}html.nojs section[hidden]{display:block!important}
 <canvas id="snSimCv" width="720" height="300" style="width:100%;height:auto;border:2px solid #000;border-radius:12px;background:#fff;display:none" role="img" aria-label="Look-ahead simulation"></canvas><div id="snSimOut" aria-live="polite"></div></div>
 <div class="card"><h2>1-minute chart with entries</h2><canvas id="snCv" width="720" height="300" style="width:100%;height:auto;border:2px solid #000;border-radius:12px;background:#fff;display:none" role="img" aria-label="Sniper chart"></canvas><div id="snEv" aria-live="polite"></div></div></section>
 
+<section id="page-momentum" hidden><div class="card gold"><h2>Momentum station</h2><p class="small">MACD and momentum on 4H, 1H and 15M. The three must agree for an aligned reading. MicroFish odds use the 15M candles for the aligned direction. Alerts fire when price makes a new high or low that MACD does not confirm, or when momentum shifts suddenly.</p>
+<label for="moAsset">Asset</label><select id="moAsset"></select>
+<div class="row"><button class="btn" id="moGo">Read this asset</button><label class="chk"><input type="checkbox" id="moAuto"> Refresh every minute while open</label></div><p class="small" id="moStat"></p></div>
+<div class="card gold"><h2>Signal</h2><div id="moSig" aria-live="polite"><p class="small">Press Read this asset.</p></div></div>
+<div class="card"><h2>Timeframes</h2><div id="moTf"></div></div>
+<div class="card gold"><h2>Alerts</h2><div id="moAlerts" aria-live="polite"></div></div></section>
+
 <section id="page-signals" hidden><div class="card gold"><h2>Signals</h2><p class="small">Every setup the site finds is logged here automatically: checker results, Sharp scalp finder, full scan, Catalyst scan, Agent desk, MicroFish and the bot. Duplicates from the same source within 15 minutes are merged.</p>
 <label for="sigSearch">Search by asset</label><input id="sigSearch" placeholder="e.g. EURUSD" autocomplete="off">
 <div class="row"><div><label for="sigSrc">Source</label><select id="sigSrc"><option value="">All sources</option><option>Checker</option><option>Scalp finder</option><option>Full scan</option><option>Catalyst</option><option>Agents</option><option>MicroFish</option><option>Bot</option><option>Probability</option><option>Patterns</option><option>Scaling</option><option>Continuation</option></select></div><div><label for="sigSt">Status</label><select id="sigSt"><option value="">All</option><option value="ok">Aligned / trade</option><option value="no">Rejected</option></select></div></div>
@@ -354,7 +361,7 @@ html,body{max-width:100%}html.nojs section[hidden]{display:block!important}
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const load=(k,d)=>{try{const v=JSON.parse(localStorage.getItem('brz_'+k));return v===null||v===undefined?d:v}catch(e){return d}},save=(k,v)=>{try{localStorage.setItem('brz_'+k,JSON.stringify(v))}catch(e){}};
-const pages={home:'HOME',dash:'DASHBOARD',signals:'SIGNALS',metals:'GOLD & BTC',divmf:'DIVERGENCE & MICROFISH',sniper:'SNIPER',market:'MARKET WATCH',catalyst:'CATALYST',sharp:'SHARP',agents:'AGENTS',pat:'PATTERNS',prob:'PROBABILITY',scale:'SCALING',imag:'IMAGINARY',bot:'BOT',results:'RESULTS',donate:'DONATE'};
+const pages={home:'HOME',dash:'DASHBOARD',signals:'SIGNALS',metals:'GOLD & BTC',momentum:'MOMENTUM STATION',divmf:'DIVERGENCE & MICROFISH',sniper:'SNIPER',market:'MARKET WATCH',catalyst:'CATALYST',sharp:'SHARP',agents:'AGENTS',pat:'PATTERNS',prob:'PROBABILITY',scale:'SCALING',imag:'IMAGINARY',bot:'BOT',results:'RESULTS',donate:'DONATE'};
 const assets=['EURUSD','GBPUSD','USDJPY','XAUUSD','US30','NAS100','BTCUSD','VIX 10','VIX 25','VIX 50','VIX 75','VIX 100','VIX 100 1s','VIX 150','VIX 200','VIX 250','VIX 300','VIX 500 1s','JUMP 75','JUMP 100','BOOM 1000','CRASH 1000','GainX','PainX'];
 const lock={'BOOM 1000':'BUY','CRASH 1000':'SELL','GainX':'SELL','PainX':'BUY'};
 const servers={Deriv:['Deriv-Server','Deriv-Server-02','Deriv-Server-03','Deriv-Real','Deriv-Demo','Deriv-Demo-Server'],'Exness MT5':['Exness-MT5Real27','Exness-MT5Real','Exness-MT5Real2','Exness-MT5Real3','Exness-MT5Real4','Exness-MT5Trial','Exness-MT5Trial2']};
@@ -365,7 +372,7 @@ let clockOffsetMin=load('clockOff',null);const catShift=()=>new Date().getTimezo
 const autoPhase=()=>{const m=mins();return m>=120&&m<480?0:m>=600&&m<720?1:m>=720&&m<900?2:m>=900&&m<1020?3:m>=1020&&m<1200?4:5};
 const phase=()=>override>=0?override:autoPhase();
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2200)}
-function show(p){if(p==='home'&&typeof quickCheck==='function'&&$('qAsset').value!==qkLast)setTimeout(quickCheck,0);if(p==='signals'&&typeof renderHist==='function')setTimeout(renderHist,0);const hl=document.getElementById('hLogo');if(hl)hl.classList.toggle('big',p==='home');const hdr=document.getElementById('hdr');if(hdr)hdr.classList.toggle('is-home',p==='home');if(typeof watchStart==='function'){p==='market'?watchStart():watchStop()}if(p==='agents'&&typeof agentsRender==='function')agentsRender();if(p==='sharp'&&typeof sharpRun==='function')sharpRun();if(p==='scale'&&typeof syncScaleAsset==='function')syncScaleAsset();if(p==='prob'&&typeof syncPrAsset==='function')syncPrAsset();if(p==='dash'&&typeof dashRender==='function')dashRender();if(p==='metals'&&typeof mtRefresh==='function'&&!Object.keys(mtData).length)mtRefresh();if(p==='divmf'&&typeof dmSyncAssets==='function')dmSyncAssets();if(p==='sniper'&&typeof snSync==='function')snSync();if(p==='results'&&typeof resRender==='function')resRender();Object.keys(pages).forEach(x=>$('page-'+x).hidden=x!==p);document.querySelectorAll('#nav button').forEach(b=>{if(b.dataset.p===p)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});scrollTo(0,0);location.hash=p;$('nav').classList.remove('open');$('menuBtn').textContent='MENU';$('menuBtn').setAttribute('aria-expanded','false');$('pgName').textContent=pages[p]}
+function show(p){if(p==='home'&&typeof quickCheck==='function'&&$('qAsset').value!==qkLast)setTimeout(quickCheck,0);if(p==='signals'&&typeof renderHist==='function')setTimeout(renderHist,0);const hl=document.getElementById('hLogo');if(hl)hl.classList.toggle('big',p==='home');const hdr=document.getElementById('hdr');if(hdr)hdr.classList.toggle('is-home',p==='home');if(typeof watchStart==='function'){p==='market'?watchStart():watchStop()}if(p==='agents'&&typeof agentsRender==='function')agentsRender();if(p==='sharp'&&typeof sharpRun==='function')sharpRun();if(p==='scale'&&typeof syncScaleAsset==='function')syncScaleAsset();if(p==='prob'&&typeof syncPrAsset==='function')syncPrAsset();if(p==='dash'&&typeof dashRender==='function')dashRender();if(p==='metals'&&typeof mtRefresh==='function'&&!Object.keys(mtData).length)mtRefresh();if(p==='divmf'&&typeof dmSyncAssets==='function')dmSyncAssets();if(p==='sniper'&&typeof snSync==='function')snSync();if(p==='momentum'&&typeof moSync==='function')moSync();if(p==='results'&&typeof resRender==='function')resRender();Object.keys(pages).forEach(x=>$('page-'+x).hidden=x!==p);document.querySelectorAll('#nav button').forEach(b=>{if(b.dataset.p===p)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});scrollTo(0,0);location.hash=p;$('nav').classList.remove('open');$('menuBtn').textContent='MENU';$('menuBtn').setAttribute('aria-expanded','false');$('pgName').textContent=pages[p]}
 function buildNav(){[$('nav'),$('iconsGrid')].forEach((c,i)=>Object.keys(pages).forEach(p=>{const b=document.createElement('button');b.textContent=pages[p];b.dataset.p=p;b.className=i?'btn blue':'';b.onclick=()=>show(p);c.appendChild(b)}))}
 function checks(id,items,key,after){const st=load(key,[]),c=$(id);c.innerHTML=items.map((t,i)=>`<label class="chk"><input type="checkbox" data-i="${i}" ${st.includes(i)?'checked':''}> ${esc(t)}</label>`).join('');c.onchange=()=>{const v=[...c.querySelectorAll('input:checked')].map(x=>+x.dataset.i);save(key,v);after&&after(v)}}
 function pad(n){return String(n).padStart(2,'0')}
@@ -1657,6 +1664,67 @@ fourCtx(a,c,ctx=>{let best=null;armed.forEach(q=>{const n=fourCount(q.side,ctx,q
 if(!best)return cb(null);const q=best.q,dir=q.side==='BUY'?1:-1,R=Math.abs(q.stop-q.entry);
 cb({side:q.side,count:best.count,entry:q.entry,stop:q.stop,tp1:q.entry+dir*R,tp2:q.entry+dir*2*R,tp3:q.entry+dir*3*R,level:q.l.p})})},()=>cb(null),1000)}
 /*ENDFIVESIG*/
+
+/*MOMENTUM*/
+const gcP=(sym,g,cnt)=>new Promise((res,rej)=>getCandles(sym,g,res,rej,cnt));
+function macdOf(cl){const f=EMA(cl,12),sl=EMA(cl,26),m=f.map((v,i)=>v-sl[i]),sg=EMA(m,9),h=m.map((v,i)=>v-sg[i]);return{m,sg,h}}
+function tfRead(name,c){const cl=c.map(k=>k.close),n=cl.length,M=macdOf(cl),mom=cl[n-1]-cl[n-11],hist=M.h[n-1];const dir=(hist>0&&mom>0)?1:(hist<0&&mom<0)?-1:0;return{name,c,cl,M,n,mom,hist,dir,histPrev:M.h[n-2]}}
+function macdNonConfirm(t){const W=20,cl=t.cl,n=cl.length;if(n<2*W+2)return null;
+const seg=cl.slice(n-W),hi=Math.max(...seg),hiI=n-W+seg.indexOf(hi);const pseg=cl.slice(n-2*W,n-W),phi=Math.max(...pseg),phiI=n-2*W+pseg.indexOf(phi);
+if(hi>phi&&t.M.h[hiI]<t.M.h[phiI])return{dir:-1,txt:'price made a higher high but MACD histogram made a lower high (bearish, not confirmed)'};
+const sl=cl.slice(n-W),lo=Math.min(...sl),loI=n-W+sl.indexOf(lo),psl=cl.slice(n-2*W,n-W),plo=Math.min(...psl),ploI=n-2*W+psl.indexOf(plo);
+if(lo<plo&&t.M.h[loI]>t.M.h[ploI])return{dir:1,txt:'price made a lower low but MACD histogram made a higher low (bullish, not confirmed)'};return null}
+function momShift(t){const cl=t.cl,n=cl.length;if(n<70)return null;const roc=[];for(let i=11;i<n;i++)roc.push(cl[i]-cl[i-10]);const ch=[];for(let i=1;i<roc.length;i++)ch.push(roc[i]-roc[i-1]);const last=ch[ch.length-1],past=ch.slice(-50,-1);const mu=past.reduce((a,b)=>a+b,0)/past.length,sd=Math.sqrt(past.reduce((a,b)=>a+(b-mu)*(b-mu),0)/past.length)||1e-9;const z=(last-mu)/sd;
+if(Math.abs(z)>=2.5)return{dir:z>0?1:-1,txt:'sudden momentum shift ('+(z>0?'up':'down')+', '+Math.abs(z).toFixed(1)+' sigma)'};return null}
+async function momRun(){const a=$('moAsset').value,sym=SYM[a],st=$('moStat');if(!sym){st.textContent=a+' has no feed.';return}st.textContent='Loading 4H, 1H, 15M and 5M candles...';$('moSig').textContent='Reading...';
+try{const [c4,c1,c15,c5]=await Promise.all([gcP(sym,14400,200),gcP(sym,3600,300),gcP(sym,900,300),gcP(sym,300,300)]);moSigShow(a,moSignal(c4,c1,c15,c5));
+const T=[tfRead('4H',c4),tfRead('1H',c1),tfRead('15M',c15)];const dirs=T.map(t=>t.dir);const aligned=dirs[0]!==0&&dirs.every(d=>d===dirs[0]);const alDir=aligned?dirs[0]:0;
+let odds='';if(alDir){const sg=fishSim(c15,alDir===1?'BUY':'SELL',12,400,(c15.length*7+Math.round(T[2].cl[T[2].n-1]*1000))>>>0);odds='MicroFish (15M): target first '+(sg.tp*100).toFixed(0)+'%, stop first '+(sg.sl*100).toFixed(0)+'% (random-walk, not a forecast).'}
+const lbl=d=>d===1?'bullish':d===-1?'bearish':'mixed';
+$('moTf').innerHTML=`<div class="verdict ${aligned?'go':''}"><b>${aligned?'ALIGNED '+lbl(alDir):'NOT ALIGNED'}</b><br>${esc(odds||'The 4H, 1H and 15M must all agree before MicroFish is run.')}</div>`+T.map(t=>`<div class="ag"><span><b>${t.name}</b><br><span class="small">MACD hist ${t.hist.toFixed(3)} (prev ${t.histPrev.toFixed(3)}) · momentum ${t.mom.toFixed(3)}</span></span><span class="st ${t.dir===1?'p':t.dir===-1?'f':'w'}">${lbl(t.dir).toUpperCase()}</span></div>`).join('');
+const alerts=[];T.forEach(t=>{const m=macdNonConfirm(t);if(m)alerts.push({tf:t.name,...m});const sh=momShift(t);if(sh)alerts.push({tf:t.name,...sh})});
+if(alerts.length)beep();
+alerts.forEach(x=>addSig('Momentum',a,x.dir===1?'BUY':'SELL',false,x.tf+': '+x.txt));
+if(aligned)addSig('Momentum',a,alDir===1?'BUY':'SELL',true,'Aligned 4H/1H/15M '+lbl(alDir));
+$('moAlerts').innerHTML=alerts.length?alerts.map(x=>`<div class="verdict go"><b>${x.tf}</b>: ${esc(x.txt)}</div>`).join(''):'<p>No alerts right now.</p>';
+st.textContent='Updated '+(()=>{const d=now();return pad(d.getHours())+':'+pad(d.getMinutes())})()+' UK.'}catch(e){st.textContent='Data error: '+e;$('moSig').textContent='No signal: the data did not load.'}}
+function moSync(){const x=$('moAsset');if(x){x.innerHTML=$('qAsset').innerHTML;x.value=$('qAsset').value}}
+$('moGo').onclick=momRun;
+setInterval(()=>{if($('moAuto')&&$('moAuto').checked&&!$('page-momentum').hidden)momRun()},60000);
+/*ENDMOMENTUM*/
+
+/*MOSIG*/
+function stochK(c,n){const raw=[];for(let e=c.length-3;e<c.length;e++){const w=c.slice(e-n+1,e+1),hi=Math.max(...w.map(k=>k.high)),lo=Math.min(...w.map(k=>k.low));raw.push(hi>lo?(c[e].close-lo)/(hi-lo)*100:50)}return (raw[0]+raw[1]+raw[2])/3}
+function htfRead(c){const cl=c.map(k=>k.close),n=cl.length,a=EMA(cl,21),b=EMA(cl,50),M=macdOf(cl);const trend=cl[n-1]>a[n-1]&&a[n-1]>b[n-1]?1:cl[n-1]<a[n-1]&&a[n-1]<b[n-1]?-1:0;return{trend,macd:M.m[n-1]>M.sg[n-1]?1:-1,e21:a[n-1],close:cl[n-1]}}
+function candleName(c,d){const k=c[c.length-1],p=c[c.length-2],body=Math.abs(k.close-k.open),up=k.high-Math.max(k.open,k.close),dn=Math.min(k.open,k.close)-k.low;
+ if(d===1){if(k.close<k.open&&p.close>p.open&&k.close<p.open&&k.open>=p.close)return'bearish engulfing';if(body>0&&up>2*body&&dn<body)return'shooting star'}
+ else{if(k.close>k.open&&p.close<p.open&&k.close>p.open&&k.open<=p.close)return'bullish engulfing';if(body>0&&dn>2*body&&up<body)return'hammer'}return null}
+function fvgNear(c,d,atr){const px=c[c.length-1].close;for(let j=c.length-1;j>=Math.max(2,c.length-40);j--){let lo,hi;if(d===1&&c[j-2].high<c[j].low){lo=c[j-2].high;hi=c[j].low}else if(d===-1&&c[j-2].low>c[j].high){lo=c[j].high;hi=c[j-2].low}else continue;
+ const filled=c.slice(j+1).some(k=>d===1?k.low<=lo:k.high>=hi);if(filled)continue;const gap=px>hi?px-hi:px<lo?lo-px:0;if(gap<=atr)return true}return false}
+function exhausted(c,d){const x=c.slice(-3),b=x.map(k=>Math.abs(k.close-k.open)),k=x[2];const wick=d===1?k.high-Math.max(k.open,k.close):Math.min(k.open,k.close)-k.low;return b[0]>b[1]&&b[1]>b[2]&&wick>b[2]}
+function moSignal(c4,c1,c15,c5){const A=htfRead(c4),B=htfRead(c1),d=(A.trend&&A.trend===B.trend&&A.macd===A.trend&&B.macd===A.trend)?A.trend:0;
+ const show=v=>v===1?'up':v===-1?'down':'flat';
+ if(!d)return{sig:'WAIT',conf:null,text:`H4 and H1 do not agree. H4 trend is ${show(A.trend)} with MACD ${A.macd===1?'BUY':'SELL'}, H1 trend is ${show(B.trend)} with MACD ${B.macd===1?'BUY':'SELL'}. No score is given until both trends and both MACDs point the same way.`};
+ const word=d===1?'BUY':'SELL',side=d===1?'bullish':'bearish',opp=d===1?'bearish':'bullish',ext=d===1?'overbought':'oversold';
+ const atr=atrOf(c1),trs=c1.slice(-100).map((k,i,a)=>i?Math.max(k.high-k.low,Math.abs(k.high-a[i-1].close),Math.abs(k.low-a[i-1].close)):k.high-k.low),ratio=atr/(trs.reduce((x,y)=>x+y,0)/trs.length);
+ const regime=ratio>1.5?'high':ratio<0.7?'low':'normal',need=regime==='high'?75:regime==='low'?70:65;
+ const rsi=rsiOf(c1,14),mom=Math.round(d===1?rsi:100-rsi),k5=stochK(c5,14),k1=stochK(c1,14),cn=candleName(c5,d),f=fvgNear(c1,d,atr),fo=fvgNear(c1,-d,atr);
+ const k5bad=d===1?k5>=80:k5<=20,k1bad=d===1?k1>=80:k1<=20;
+ let conf=85;const adj=[],add=(n,why)=>{conf-=n;adj.push(why+' (-'+n+')')};
+ if(mom<60)add(10,'momentum is weak');if(!f)add(5,'no '+side+' fair value gap nearby');if(fo)add(10,'an opposing fair value gap is nearby');
+ if(exhausted(c15,d))add(10,'exhaustion warning on M15');if(k1bad)add(10,'H1 Stoch K is '+ext+' at '+k1.toFixed(1));
+ if(Math.abs(B.close-B.e21)>2*atr)add(10,'price is over-extended from the H1 21 EMA');
+ const blocks=[];if(cn)blocks.push('a '+cn+' on M5');if(k5bad)blocks.push('M5 Stoch K is '+ext+' at '+k5.toFixed(1));
+ const sig=(!blocks.length&&conf>=need)?word:'WAIT';
+ const text=`H4 and H1 both show ${d===1?'an uptrend':'a downtrend'} and MACD is ${word} on both. Momentum is ${mom>=70?'strong':mom>=60?'moderate':'weak'} (${mom}). ${f?'Price is near a '+side+' fair value gap.':'There is no '+side+' fair value gap near price.'} Volume and VWAP are not on this feed, so they are not checked. `+
+ (blocks.length?`The M5 sniper rule blocks the trade: ${blocks.join(' and ')}.`:`The M5 sniper rule is satisfied: no ${opp} candle pattern, and M5 Stoch K (${k5.toFixed(1)}) is not ${ext}.`)+
+ ` H1 ATR (${atr.toFixed(atr<1?5:2)}) is a ${regime} volatility regime, which needs a score of at least ${need}. Starting from 85, ${adj.length?'adjustments: '+adj.join('; '):'there are no adjustments'}. Final score ${conf}. Open positions are not checked. `+
+ (sig==='WAIT'?`Therefore wait: ${blocks.length?'the M5 rule is not met':'the score is below '+need}.`:`Therefore the signal is ${word} with a score of ${conf}.`);
+ return{sig,conf,text}}
+function moSigShow(a,r){const col=r.sig==='BUY'?'#137333':r.sig==='SELL'?'#b00020':'#000';
+ $('moSig').innerHTML=`<p style="margin:0 0 8px"><b style="font-size:30px;color:${col}">${r.sig}</b> <span>${r.conf===null?'':'Score: '+r.conf+' / 100'}</span></p><p style="margin:0;line-height:1.55">${esc(r.text)}</p><p class="small">The score is a fixed rule count, not a tested chance of winning.</p>`;
+ if(r.sig!=='WAIT')addSig('Momentum',a,r.sig,true,'Signal score '+r.conf+'/100')}
+/*ENDMOSIG*/
 shingoli();renderHist();profile();tick();setInterval(tick,1000);
 const h=location.hash.slice(1);show(pages[h]?h:'home');$('boot').style.display='none';
 </script></body></html>
